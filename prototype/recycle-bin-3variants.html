@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dsh-session-set · 回收站面板 · 三版原型</title>
+<style>
+  :root{
+    --bg:#0b0e13;--side:#101318;--panel:#15181d;--panel2:#1a1e24;--line:#272c34;--line2:#313843;
+    --text:#e7e9ec;--muted:#98a1ad;--dim:#6b7480;--chip:#20262e;
+    --accent:#4c8dff;--accent-soft:rgba(76,141,255,.16);--green:#3fb950;--red:#e5534b;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;padding:20px 22px 100px;background:var(--bg);color:var(--text);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  code{font-family:Consolas,ui-monospace,monospace;font-size:11.5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ---------- 原型说明（chrome，非设计内容） ---------- */
+  .intro{max-width:980px;margin:0 0 18px}
+  .intro h1{font-size:16px;margin:0 0 6px;font-weight:650}
+  .intro p{margin:0 0 6px;color:var(--muted);font-size:12.5px;max-width:920px}
+  .intro .req{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11.5px;color:var(--dim);max-width:920px}
+  .vhead{max-width:980px;margin:0 0 10px}
+  .vname{font-size:14px;font-weight:650}
+  .vtag{font-size:11px;color:var(--accent);background:var(--accent-soft);border:1px solid rgba(76,141,255,.35);border-radius:999px;padding:1px 9px;margin-left:8px;vertical-align:1px}
+  .vdesc{color:var(--muted);font-size:12px;margin:5px 0 10px;max-width:880px}
+
+  /* ---------- DSH 界面 fixture（三版共用上下文） ---------- */
+  .app{display:flex;width:900px;max-width:100%;min-height:540px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+  .side{width:266px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px 8px 8px}
+  .logo{display:flex;align-items:center;gap:7px;padding:2px 6px 8px;font-weight:700;font-size:13.5px;letter-spacing:.2px}
+  .logo .hbadge{font-size:8.5px;font-weight:600;color:var(--muted);border:1px solid var(--line2);border-radius:4px;padding:1px 4px;letter-spacing:.8px}
+  .newchat{display:flex;align-items:center;justify-content:center;gap:7px;width:calc(100% - 8px);margin:0 4px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:7px;color:var(--text);font-size:12.5px;font-family:inherit;cursor:pointer}
+  .newchat:hover{border-color:var(--line2)}
+  .nav{display:flex;align-items:center;gap:9px;padding:5px 9px;color:var(--muted);font-size:12.5px;border-radius:7px}
+  .nav:hover{background:var(--panel2);color:var(--text)}
+  .nav svg{color:var(--dim)}
+  .ws-head{display:flex;align-items:center;gap:2px;padding:12px 8px 4px;color:var(--dim);font-size:11.5px}
+  .ws-head .lbl{flex:1;padding-left:2px}
+  .icbtn{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--dim);position:relative;cursor:pointer;border:none;background:none;padding:0;flex:none}
+  .icbtn:hover{background:var(--panel2);color:var(--text)}
+  .icbtn.entry{color:var(--accent)}
+  .icbtn .badge{position:absolute;top:-3px;right:-5px;min-width:14px;height:14px;border-radius:7px;background:var(--accent);color:#fff;font-size:9px;font-weight:600;line-height:14px;text-align:center;padding:0 3px}
+  .grp{display:flex;align-items:center;gap:7px;padding:5px 9px;color:var(--muted);font-size:12.5px}
+  .grp svg{color:var(--dim)}
+  .srow{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:7px;color:var(--muted);font-size:12.5px}
+  .srow:hover{background:var(--panel2)}
+  .srow.on{background:var(--panel2);color:var(--text)}
+  .srow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .srow .ops{display:flex;gap:1px;color:var(--dim);flex:none}
+  .srow .ops span{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:5px}
+  .srow .ops span:hover{background:rgba(255,255,255,.07);color:var(--text)}
+  .srow .tm{flex:none;color:var(--dim);font-size:10.5px;font-variant-numeric:tabular-nums}
+  .srow.flash{animation:fl 1.3s ease-out}
+  @keyframes fl{0%{background:var(--accent-soft)}100%{background:transparent}}
+  .more{padding:3px 9px 6px 30px;color:var(--dim);font-size:11.5px}
+  .foot{margin-top:auto;border-top:1px solid var(--line);padding:8px 6px 2px;display:flex;align-items:center;gap:6px;color:var(--dim);font-size:11px;flex-wrap:wrap}
+  .foot .dot{color:var(--green)}
+  .langsw{margin-left:auto;display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden;flex:none}
+  .langsw button{border:none;background:none;color:var(--dim);font-size:10px;padding:2px 8px;cursor:pointer;font-family:inherit}
+  .langsw button.on{background:var(--accent-soft);color:var(--accent)}
+  .canvas{flex:1;position:relative;background:#0a0c10;min-width:0}
+  .pop{position:absolute;left:52%;top:32%;width:236px;background:#161a20;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+  .pop .t{font-size:12.5px;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pop .p{font-size:10.5px;color:var(--dim);margin-top:3px;font-family:Consolas,monospace}
+  .pop .m{display:flex;justify-content:space-between;margin-top:7px;font-size:11px;color:var(--muted)}
+  .pop .m .dot{color:var(--green)}
+  .toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);max-width:90%;background:#1c2129;border:1px solid var(--line2);color:var(--text);font-size:12px;padding:6px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:tin .18s ease-out;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @keyframes tin{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+
+  /* ---------- 弹窗通用 ---------- */
+  .ovl{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.52);display:flex;align-items:center;justify-content:center;padding:24px}
+  .x{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;color:var(--dim);border-radius:6px;cursor:pointer;flex:none;padding:0}
+  .x:hover{background:var(--panel2);color:var(--text)}
+  .srch{display:flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 9px;min-width:0}
+  .srch svg{color:var(--dim);flex:none}
+  .srch input{flex:1;background:none;border:none;outline:none;color:var(--text);font:inherit;font-size:12.5px;min-width:0}
+  .srch input::placeholder{color:var(--dim)}
+  .cb{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer;user-select:none;flex:none}
+  .cb input{accent-color:var(--accent);width:14px;height:14px;margin:0;cursor:pointer}
+  .chip{flex:none;font-size:10.5px;color:var(--muted);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:1px 8px;line-height:1.6}
+  .tm{flex:none;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+  .obtn{border:1px solid var(--line2);background:var(--panel);color:var(--muted);border-radius:6px;padding:2px 9px;font-size:11px;cursor:pointer;font-family:inherit;line-height:1.6;white-space:nowrap}
+  .obtn:hover{border-color:var(--accent);color:var(--accent)}
+  .pbtn{border:1px solid var(--line2);background:var(--panel);color:var(--text);border-radius:7px;padding:4px 13px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .pbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .pbtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pbtn.pri:hover{filter:brightness(1.12);color:#fff}
+  .obtn.ok{color:#4ccf5e;border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.10)}
+  .obtn.blu{color:#6ea8ff;border-color:rgba(76,141,255,.45);background:rgba(76,141,255,.10)}
+  .obtn.dng{color:#f07d76;border-color:rgba(229,83,75,.45);background:rgba(229,83,75,.10)}
+  .obtn.ok:hover{border-color:var(--green);background:rgba(63,185,80,.18)}
+  .obtn.blu:hover{border-color:var(--accent);background:rgba(76,141,255,.18)}
+  .obtn.dng:hover{border-color:var(--red);background:rgba(229,83,75,.18)}
+  .pbtn.ok{background:var(--green);border-color:var(--green);color:#0b2413}
+  .pbtn.ok:hover{filter:brightness(1.08);color:#0b2413}
+  .pbtn.blu{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pbtn.blu:hover{filter:brightness(1.08);color:#fff}
+  .fchip i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px}
+  .pbtn.dng{background:var(--red);border-color:var(--red);color:#fff}
+  .pbtn.dng:hover{filter:brightness(1.1);color:#fff}
+  .cf-warn{color:var(--muted);font-size:12px;margin:-4px 0 12px;line-height:1.6}
+  .empty{padding:36px 16px;text-align:center;color:var(--dim);font-size:12px}
+  .empty .big{font-size:13px;color:var(--muted);margin-bottom:4px}
+  .bulk{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--muted)}
+  .bulk .sp{flex:1}
+  .pk-ovl{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:24px}
+  .pk-box{width:300px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:12px;box-shadow:0 16px 48px rgba(0,0,0,.55)}
+  .pk-t{font-size:13px;font-weight:650;margin:0 0 9px}
+  .pk-ws{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:7px 10px;font-size:12.5px;cursor:pointer;margin-bottom:6px;font-family:inherit;text-align:left}
+  .pk-ws svg{color:var(--dim)}
+  .pk-ws:hover{border-color:var(--accent);color:var(--accent)}
+  .pk-ws:hover svg{color:var(--accent)}
+  .pk-x{width:100%;margin-top:2px}
+
+  /* ---------- A · 单列紧凑列表 ---------- */
+  .va-box{width:600px;max-width:96vw;max-height:84vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.55);overflow:hidden}
+  .va-head{display:flex;align-items:center;gap:8px;padding:13px 14px 0}
+  .va-head svg{color:var(--accent)}
+  .va-head b{font-size:14px}
+  .va-head .cnt{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+  .va-head .x{margin-left:auto}
+  .va-sub{padding:3px 14px 11px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line)}
+  .va-tools{display:flex;gap:10px;align-items:center;padding:10px 14px}
+  .va-tools .srch{flex:1}
+  .va-chips{display:flex;gap:5px;padding:0 14px 9px;flex-wrap:wrap}
+  .va-list{overflow:auto;padding:2px 6px 8px;min-height:130px}
+  .va-row{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px}
+  .va-row:hover{background:var(--panel2)}
+  .va-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+  .va-row .ops{display:flex;gap:4px}
+
+  /* ---------- B · 左列表 + 右详情 ---------- */
+  .vb-box{width:790px;max-width:96vw;max-height:84vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.55);overflow:hidden}
+  .vb-grid{display:grid;grid-template-columns:330px 1fr;min-height:0;flex:1}
+  .vb-left{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+  .vb-lhead{display:flex;align-items:center;gap:8px;padding:12px 12px 9px}
+  .vb-lhead svg{color:var(--accent)}
+  .vb-lhead b{font-size:13.5px}
+  .vb-lhead .cnt{color:var(--dim);font-size:11.5px}
+  .vb-lhead .x{margin-left:auto}
+  .vb-search{padding:0 12px 8px}
+  .vb-chips{display:flex;gap:5px;padding:0 12px 9px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+  .fchip{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:2px 10px;font-size:11px;cursor:pointer;font-family:inherit;line-height:1.6}
+  .fchip:hover{border-color:var(--line2);color:var(--text)}
+  .fchip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .vb-list{flex:1;overflow:auto;padding:4px 6px 8px;min-height:150px}
+  .vb-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer}
+  .vb-row:hover{background:var(--panel2)}
+  .vb-row.on{background:var(--accent-soft)}
+  .vb-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+  .vb-right{padding:16px 18px;display:flex;flex-direction:column;gap:9px;background:var(--panel);min-width:0}
+  .vb-right .big{font-size:15px;font-weight:650;overflow-wrap:anywhere;line-height:1.4}
+  .vb-right .meta{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;flex-wrap:wrap}
+  .vb-right .hintline{color:var(--dim);font-size:11.5px;margin-top:2px}
+  .vb-right .acts{display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px dashed var(--line)}
+  .vb-hint{color:var(--dim);font-size:12px;margin:auto;text-align:center;padding:20px}
+  .vb-bulkrow{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel2);font-size:11.5px;color:var(--muted)}
+
+  /* ---------- C · 卡片网格 ---------- */
+  .vc-box{width:880px;max-width:96vw;max-height:84vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.55);overflow:hidden}
+  .vc-top{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .vc-top .ttl{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650;flex:none}
+  .vc-top .ttl svg{color:var(--accent)}
+  .vc-top .cnt{color:var(--dim);font-size:12px;font-weight:400}
+  .vc-top .srch{flex:1;max-width:300px}
+  .vc-top .x{margin-left:0}
+  .vc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px 16px;overflow:auto;min-height:170px;align-content:start}
+  .vc-card{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
+  .vc-card:hover{border-color:var(--line2)}
+  .vc-card .r1{display:flex;align-items:center;gap:8px;min-width:0}
+  .vc-card .nm{flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vc-card .meta{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--dim)}
+  .vc-card .ops{display:flex;gap:6px}
+
+  /* ---------- 切换器 + 状态读数（chrome） ---------- */
+  #hud{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);font:11px/1.7 ui-monospace,Consolas,monospace;color:var(--dim);background:rgba(11,14,19,.88);border:1px solid var(--line);border-radius:999px;padding:2px 13px;z-index:90;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+  #switcher{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#161b22;border:1px solid var(--line2);border-radius:999px;padding:5px 8px;z-index:90;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #switcher button{border:none;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:2px 9px;border-radius:999px;line-height:1.4}
+  #switcher button:hover{color:var(--text);background:rgba(255,255,255,.07)}
+  #sw-label{font:11.5px ui-monospace,Consolas,monospace;color:var(--text);min-width:210px;text-align:center}
+
+  @media (max-width:940px){
+    .vb-grid{grid-template-columns:1fr}
+    .vb-right{display:none}
+    .vc-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>dsh-session-set · 回收站面板 — 三版原型</h1>
+  <p>Three variants of the recycle-bin panel, switchable via the bottom bar (← / →) — <code>prototype/recycle-bin-3variants.html</code>。
+     入口按需求固定：侧栏「工作区」行、搜索图标左侧的回收站图标（带计数角标），三版只在<b>弹窗面板结构</b>上分歧。
+     Fixture：DSH 侧栏抄自 2026-12-17 用户截图；主题 token 取自已安装插件 dsh-tool-set。还原/移动后会话即时回到左侧工作区列表（高亮闪烁）。</p>
+  <div class="req">
+    <span>① 入口图标在搜索左侧 → 侧栏行首</span>
+    <span>② 居中面板 + 顶部搜索 → 点图标弹出</span>
+    <span>③ 还原 / 移动到工作区（自动还原）→ 行内与批量操作</span>
+    <span>④ 多选 + 一键全选 → 复选框 + 表头全选 + 批量条</span>
+    <span>⑤ 随 DSH 语言切换 → 侧栏底部「中 / EN」开关模拟</span>
+    <span>⑥ 彻底删除（清磁盘缓存，不删工作区产物）+ 多选一键删除 → 二次确认弹窗</span>
+  </div>
+  <p style="color:var(--dim);font-size:11.5px">本轮优化（参考 dsh-tool-set 配色语义）：操作按钮上色——还原=绿 / 移动到=蓝 / 删除=红；列表按工作区分组、组内按会话创建时间降序（新在上）；工作区用颜色标识——Daily 蓝 / Handoff-doc 琥珀 / 默认工作区 紫（chip、文件夹图标、筛选圆点同色）。</p>
+  <p style="color:var(--dim);font-size:11.5px">待开发期核实（cordis_inspect）：工作区头部有无可用 slot、归档/还原/移动会话的 Host API、删除会话磁盘缓存的 Host API（若不存在需 host 侧配合）。本文件为 throwaway 原型，不接入真实数据。</p>
+</div>
+
+<section id="v-a" class="va">
+  <div class="vhead">
+    <span class="vname">A · 单列紧凑列表（终选基底）</span><span class="vtag">DSH 原生感</span>
+    <p class="vdesc">已吸收 B 的工作区筛选 chips；还原 / 移动到 / 删除三个按钮常驻显示（不悬停才出现）。单行高密度列表 + 底部批量条，适合「快速还原」为主的使用习惯。</p>
+  </div>
+  <div class="app" id="app-a"></div>
+  <div class="ovl" id="ovl-a" hidden></div>
+</section>
+
+<section id="v-b" class="vb" hidden>
+  <div class="vhead">
+    <span class="vname">B · 左列表 + 右详情</span><span class="vtag">先看后动</span>
+    <p class="vdesc">两栏结构：左侧按工作区筛选 + 多选，右侧集中展示当前会话详情与两个大按钮（还原 / 移动到…）。操作收敛在右栏，误触最少，适合归档前想确认内容的场景。</p>
+  </div>
+  <div class="app" id="app-b"></div>
+  <div class="ovl" id="ovl-b" hidden></div>
+</section>
+
+<section id="v-c" class="vc" hidden>
+  <div class="vhead">
+    <span class="vname">C · 卡片网格</span><span class="vtag">扫读定位</span>
+    <p class="vdesc">双列卡片 + 顶部工具栏（搜索 / 全选 / 关闭同排），操作按钮常驻卡片底部，批量条在工具栏下方滑出。会话量大时靠空间位置记忆定位更快。</p>
+  </div>
+  <div class="app" id="app-c"></div>
+  <div class="ovl" id="ovl-c" hidden></div>
+</section>
+
+<div id="hud"></div>
+<div id="switcher">
+  <button id="sw-prev" aria-label="上一版">←</button>
+  <span id="sw-label"></span>
+  <button id="sw-next" aria-label="下一版">→</button>
+</div>
+
+<script>
+'use strict';
+/* ================= 数据 fixture ================= */
+const WS_IDS = ['daily','handoff','default'];
+const WS_NAME = { daily:'Daily', handoff:'Handoff-doc', default:{zh:'默认工作区',en:'Default workspace'} };
+const wsName = id => typeof WS_NAME[id]==='string' ? WS_NAME[id] : WS_NAME[id][state.lang];
+
+const sessions = {
+  daily:[
+    {id:'s-new',name:'新会话',active:true},
+    {id:'s-cua',name:'搜索 cua 相关按需工具列表',pinned:true,ops:true},
+    {id:'s-hi',name:'问候'},
+    {id:'s-cap',name:'询问是否具备电脑操作能力'},
+    {id:'s-r1',name:'读取交接文档后等待指令'},
+    {id:'s-r2',name:'阅读交接文档后等待指令'},
+  ],
+  handoff:[
+    {id:'h1',name:'dsh-tool-set开发文档'},
+    {id:'h2',name:'dsh-font-color开发文档'},
+    {id:'h3',name:'工作站开发文档'},
+    {id:'h4',name:'压缩插件开发文档'},
+    {id:'h5',name:'BatRunner DSH插件交接文档阅读'},
+  ],
+  default:[],
+};
+const wsOpen = { daily:true, handoff:true, default:false };
+const wsHidden = { daily:3, handoff:3, default:0 };
+
+let archived = [
+  {id:'a1',name:'旧会话：侧栏配色调整',ws:'daily',min:120,created:9000},
+  {id:'a2',name:'测试 cua 截图',ws:'daily',min:1560,created:300},
+  {id:'a3',name:'交接文档格式讨论',ws:'handoff',min:1700,created:2000},
+  {id:'a4',name:'BatRunner 打包脚本',ws:'handoff',min:2900,created:8000},
+  {id:'a5',name:'临时翻译会话',ws:'default',min:4300,created:100},
+  {id:'a6',name:'移动端插件调试',ws:'daily',min:5800,created:5000},
+  {id:'a7',name:'工作区清理',ws:'default',min:10100,created:7000},
+];
+
+/* ================= 国际化 ================= */
+const I18N = {
+  zh:{
+    newChat:'新会话', navPlugins:'插件', navMarket:'插件市场', navAuto:'自动化任务', navMore:'更多',
+    workspaces:'工作区', expandMore:n=>`展开其余 ${n} 个会话`,
+    recycle:'回收站', panelSub:'已归档的会话可还原，或移动到其他工作区',
+    searchPh:'搜索会话名称…', selectAll:'全选', restore:'还原', moveTo:'移动到…',
+    selected:n=>`已选 ${n} 项`,
+    empty:'回收站是空的', emptyHint:'会话被归档后会出现在这里', emptySearch:q=>`没有匹配「${q}」的会话`,
+    emptyWs:'该工作区下暂无已归档会话',
+    moveToTitle:'移动到工作区', cancel:'取消',
+    restoredTo:ws=>`已还原到 ${ws}`, movedTo:(ws,n)=>n>1?`已还原 ${n} 个会话并移动到 ${ws}`:`已还原并移动到 ${ws}`,
+    bulkRestored:n=>`已还原 ${n} 个会话`,
+    del:'删除', delPerm:'彻底删除',
+    delQ1:name=>`彻底删除「${name}」？`, delQn:n=>`彻底删除这 ${n} 个会话？`,
+    delWarn:n=>n>1?`将从磁盘清理这 ${n} 个会话的对话记录与缓存，不会删除它们在工作区产出的文件。此操作不可恢复。`:`将从磁盘清理该会话的对话记录与缓存，不会删除它在工作区产出的文件。此操作不可恢复。`,
+    deletedOne:name=>`已彻底删除「${name}」`, deletedN:n=>`已彻底删除 ${n} 个会话`,
+    all:'全部', focusHint:'点击左侧会话查看详情', archived:'已归档', langTip:'模拟切换 DSH 原生语言',
+  },
+  en:{
+    newChat:'New chat', navPlugins:'Plugins', navMarket:'Marketplace', navAuto:'Automations', navMore:'More',
+    workspaces:'Workspaces', expandMore:n=>`Show ${n} more`,
+    recycle:'Recycle bin', panelSub:'Restore archived sessions or move them to another workspace',
+    searchPh:'Search sessions…', selectAll:'Select all', restore:'Restore', moveTo:'Move to…',
+    selected:n=>`${n} selected`,
+    empty:'Recycle bin is empty', emptyHint:'Archived sessions will appear here', emptySearch:q=>`No sessions match “${q}”`,
+    emptyWs:'No archived sessions in this workspace',
+    moveToTitle:'Move to workspace', cancel:'Cancel',
+    restoredTo:ws=>`Restored to ${ws}`, movedTo:(ws,n)=>n>1?`Restored ${n} sessions and moved to ${ws}`:`Restored and moved to ${ws}`,
+    bulkRestored:n=>`Restored ${n} sessions`,
+    del:'Delete', delPerm:'Delete permanently',
+    delQ1:name=>`Delete “${name}” permanently?`, delQn:n=>`Delete these ${n} sessions permanently?`,
+    delWarn:n=>n>1?`This removes the conversation records and caches of these ${n} sessions. Files they created in your workspace or elsewhere on disk are not touched. This cannot be undone.`:`This removes this session's conversation record and cache. Files it created in your workspace or elsewhere on disk are not touched. This cannot be undone.`,
+    deletedOne:name=>`Deleted “${name}” permanently`, deletedN:n=>`Deleted ${n} sessions permanently`,
+    all:'All', focusHint:'Select a session on the left to see details', archived:'Archived', langTip:'Simulate switching DSH language',
+  },
+};
+const T = () => I18N[state.lang];
+function fmtAgo(min){
+  const z = state.lang==='zh';
+  if(min<60) return z?`${min} 分钟前`:`${min} min ago`;
+  if(min<1440){const h=Math.round(min/60);return z?`${h} 小时前`:`${h} h ago`;}
+  if(min<10080){const d=Math.round(min/1440);return z?`${d} 天前`:`${d} d ago`;}
+  return z?'上周':'last week';
+}
+
+/* ================= 状态 ================= */
+const state = {
+  lang:'zh', v:'a',
+  q:{a:'',b:'',c:''}, wf:'all', fc:{b:'a1'},
+  sel:{a:new Set(),b:new Set(),c:new Set()},
+  open:{a:false,b:false,c:false},
+  picker:null,           // {v, ids:[...]}
+  toast:null,            // {v, msg}
+  flash:null,            // {v, id}
+  last:'—',
+};
+let toastTimer=null, flashTimer=null;
+
+/* ================= 图标 ================= */
+const svgs = {
+  trash:'<path d="M2.5 4h11M6 4V2.9c0-.5.4-.9.9-.9h2.2c.5 0 .9.4.9.9V11M4 4l.6 8.3c0 .5.5.9 1 .9h4.8c.5 0 .9-.4 1-.9L12 4"/>',
+  search:'<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 13.5 13.5"/>',
+  sliders:'<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1.4" fill="currentColor" stroke="none"/><circle cx="6.5" cy="11.5" r="1.4" fill="currentColor" stroke="none"/>',
+  page:'<path d="M4 2.5h5.5L12.5 5.5v8a1 1 0 0 1-1 1h-7.5a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/><path d="M9.5 2.5v3h3"/>',
+  folder:'<path d="M2 4.6c0-.6.4-1 1-1h3.2l1.5 1.6H13c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1Z"/>',
+  plug:'<path d="M5.5 2.5v3M10.5 2.5v3M4 5.5h8v2.8a4 4 0 0 1-8 0ZM8 12.3v2.2"/>',
+  grid:'<rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1"/><rect x="8.9" y="2.5" width="4.6" height="4.6" rx="1"/><rect x="2.5" y="8.9" width="4.6" height="4.6" rx="1"/><rect x="8.9" y="8.9" width="4.6" height="4.6" rx="1"/>',
+  clock:'<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2.2 1.3"/>',
+  dots:'<circle cx="3.5" cy="8" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor" stroke="none"/>',
+  pin:'<path d="M6 2.5h4l-.6 3.6 2.1 2.4H4.5l2.1-2.4ZM8 8.5v5"/>',
+  restore:'<path d="M5.5 3 2.5 6l3 3M2.5 6h7a4 4 0 0 1 0 8H6"/>',
+  move:'<path d="M2 4.6c0-.6.4-1 1-1h3.2l1.5 1.6H13c.6 0 1 .4 1 1v6.2c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1Z"/><path d="M6.5 9.2h4.2M9.2 7.4l1.8 1.8-1.8 1.8"/>',
+  x:'<path d="m4 4 8 8M12 4l-8 8"/>',
+  del:'<circle cx="8" cy="8" r="5.6"/><path d="m6 6 4 4M10 6l-4 4"/>',
+};
+const ic = (n,s=14)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svgs[n]}</svg>`;
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= 动作 ================= */
+function restoreIds(ids){
+  let n=0;
+  for(const id of ids){
+    const i = archived.findIndex(a=>a.id===id);
+    if(i<0) continue;
+    const it = archived.splice(i,1)[0];
+    wsOpen[it.ws]=true;
+    sessions[it.ws].unshift({id:it.id,name:it.name});
+    state.flash={id:it.id}; n++;
+  }
+  state.sel[state.v].clear();
+  state.last = n>1?`bulk-restore ${n}`:`restore ${ids[0]||''}`;
+  renderAll();
+}
+function restoreOne(id){
+  const it = archived.find(a=>a.id===id); if(!it) return;
+  restoreIds([id]);
+  state.toast={v:state.v,msg:T().restoredTo(wsName(it.ws))}; renderToast();
+}
+function restoreBulk(){
+  const ids=[...state.sel[state.v]]; if(!ids.length) return;
+  restoreIds(ids);
+  state.toast={v:state.v,msg:T().bulkRestored(ids.length)}; renderToast();
+}
+function moveIds(ids,ws){
+  let n=0;
+  for(const id of ids){
+    const i=archived.findIndex(a=>a.id===id); if(i<0) continue;
+    const it=archived.splice(i,1)[0];
+    wsOpen[ws]=true;
+    sessions[ws].unshift({id:it.id,name:it.name});
+    state.flash={id:it.id}; n++;
+  }
+  state.sel[state.v].clear();
+  state.toast={v:state.v,msg:T().movedTo(wsName(ws),n)};
+  state.last=`move ${ids.length} → ${ws}`;
+  renderAll();
+}
+
+/* ================= 渲染：侧栏 fixture ================= */
+function sidebarHTML(v){
+  const t=T();
+  const badge = archived.length?`<span class="badge">${archived.length}</span>`:'';
+  const grp = id=>{
+    const list = sessions[id];
+    const rows = list.map(s=>`
+      <div class="srow${s.active?' on':''}${state.flash&&state.flash.id===s.id?' flash':''}" data-id="${s.id}">
+        <span class="nm">${esc(s.name)}</span>
+        ${s.ops?`<span class="ops"><span title="···">${ic('dots',12)}</span><span title="${t.recycle}">${ic('pin',12)}</span></span>`:''}
+        ${s.tm?`<span class="tm">${s.tm}</span>`:''}
+      </div>`).join('');
+    const more = wsHidden[id]?`<div class="more">${t.expandMore(wsHidden[id])}</div>`:'';
+    return `<div class="grp">${wsFolder(id)}<span>${esc(wsName(id))}</span></div>`
+      + (wsOpen[id]? rows+more : '');
+  };
+  return `
+  <div class="side">
+    <div class="logo">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8a6.2 6.2 0 1 0 6.2 6.2" stroke="#4c8dff" stroke-width="1.6" stroke-linecap="round"/><path d="M8 5a3 3 0 1 0 3 3" stroke="#e7e9ec" stroke-width="1.4" stroke-linecap="round"/></svg>
+      deepseek <span class="hbadge">HARNESS</span>
+    </div>
+    <button class="newchat">${ic('plug',13)} ${t.newChat}</button>
+    <div class="nav">${ic('plug',14)} ${t.navPlugins}</div>
+    <div class="nav">${ic('grid',14)} ${t.navMarket}</div>
+    <div class="nav">${ic('clock',14)} ${t.navAuto}</div>
+    <div class="nav">${ic('dots',14)} ${t.navMore}</div>
+    <div class="ws-head">
+      <span class="lbl">${t.workspaces}</span>
+      <button class="icbtn entry" data-act="open" title="${t.recycle}">${ic('trash',14)}${badge}</button>
+      <button class="icbtn" title="${t.searchPh}">${ic('search',14)}</button>
+      <button class="icbtn" title="filter">${ic('sliders',14)}</button>
+      <button class="icbtn" title="${t.newChat}">${ic('page',14)}</button>
+    </div>
+    ${WS_IDS.map(grp).join('')}
+    <div class="foot">
+      <span class="dot">●</span> DeepSeek ${state.lang==='zh'?'默认':'Default'}
+      <span class="langsw" title="${t.langTip}">
+        <button data-act="lang" data-lang="zh" class="${state.lang==='zh'?'on':''}">中</button>
+        <button data-act="lang" data-lang="en" class="${state.lang==='en'?'on':''}">EN</button>
+      </span>
+    </div>
+  </div>
+  <div class="canvas">
+    <div class="pop">
+      <div class="t">搜索 cua 相关按需工具列表</div>
+      <div class="p">D:\\WorkAgent\\Daily</div>
+      <div class="m"><span>30 ${state.lang==='zh'?'分钟前':'min ago'}</span><span><span class="dot">●</span> ${state.lang==='zh'?'空闲':'idle'}</span></div>
+    </div>
+    <div id="toast-${v}"></div>
+  </div>`;
+}
+
+/* ================= 渲染：弹窗 A ================= */
+function filtered(v){
+  const q=state.q[v].trim().toLowerCase();
+  return archived.filter(a=>!q||a.name.toLowerCase().includes(q));
+}
+/* 可见列表：搜索过滤 + 工作区筛选（C 版无筛选 chips，保持仅搜索）；排序见 sortedList */
+const WS_COLOR={daily:['#6ea8ff','rgba(110,168,255,.15)'],handoff:['#e3b341','rgba(227,179,65,.15)'],default:['#bc8cff','rgba(188,140,255,.15)']};
+function wsChip(ws){
+  const [c,s]=WS_COLOR[ws];
+  return `<span class="chip" style="color:${c};background:${s};border-color:${c}55">${esc(wsName(ws))}</span>`;
+}
+function wsFolder(ws,s=14){
+  const [c]=WS_COLOR[ws];
+  return `<span style="color:${c};display:inline-flex;flex:none">${ic('folder',s)}</span>`;
+}
+/* 排序：相同工作区聚在一起（按工作区定义顺序），组内按会话创建时间降序（新在上） */
+function sortedList(list){
+  return [...list].sort((x,y)=>{
+    const wi=WS_IDS.indexOf(x.ws)-WS_IDS.indexOf(y.ws);
+    return wi!==0?wi:x.created-y.created;
+  });
+}
+function visibleList(v){
+  const list=sortedList(filtered(v));
+  return (v!=='c'&&state.wf!=='all')?list.filter(a=>a.ws===state.wf):list;
+}
+function chipsHTML(){
+  const t=T();
+  return ['all',...WS_IDS].map(w=>{
+    const dot=w==='all'?'':`<i style="background:${WS_COLOR[w][0]}"></i>`;
+    return `<button class="fchip${state.wf===w?' on':''}" data-act="wf" data-ws="${w}">${dot}${w==='all'?t.all:esc(wsName(w))}</button>`;
+  }).join('');
+}
+function emptyHTML(v){
+  const t=T(), q=state.q[v].trim();
+  if(q) return `<div class="empty"><div class="big">${t.emptySearch(esc(q))}</div></div>`;
+  if(state.wf!=='all'&&v!=='c') return `<div class="empty"><div class="big">${t.emptyWs}</div></div>`;
+  return `<div class="empty"><div class="big">${t.empty}</div><div>${t.emptyHint}</div></div>`;
+}
+function selAllState(v){
+  const list=visibleList(v), sel=state.sel[v];
+  const n=list.filter(a=>sel.has(a.id)).length;
+  return {all:list.length>0&&n===list.length, some:n>0&&n<list.length, n};
+}
+function panelA(v){
+  const t=T(), list=visibleList(v), sel=state.sel[v], sa=selAllState(v);
+  const rows=list.map(a=>`
+    <div class="va-row">
+      <label class="cb"><input type="checkbox" data-act="sel" data-id="${a.id}" ${sel.has(a.id)?'checked':''} aria-label="${esc(a.name)}"></label>
+      <span class="nm" title="${esc(a.name)}">${esc(a.name)}</span>
+      ${wsChip(a.ws)}
+      <span class="tm">${fmtAgo(a.min)}</span>
+      <span class="ops">
+        <button class="obtn ok" data-act="restore" data-id="${a.id}">${ic('restore',11)} ${t.restore}</button>
+        <button class="obtn blu" data-act="move" data-id="${a.id}">${ic('move',11)} ${t.moveTo}</button>
+        <button class="obtn dng" data-act="del" data-id="${a.id}">${ic('del',11)} ${t.del}</button>
+      </span>
+    </div>`).join('');
+  return `
+  <div class="va-box" role="dialog" aria-label="${t.recycle}">
+    <div class="va-head">${ic('trash',15)}<b>${t.recycle}</b><span class="cnt">${archived.length}</span>
+      <button class="x" data-act="close" aria-label="close">${ic('x',13)}</button></div>
+    <div class="va-sub">${t.panelSub}</div>
+    <div class="va-tools">
+      <label class="cb"><input type="checkbox" data-act="selall" ${sa.all?'checked':''} aria-label="${t.selectAll}"> ${t.selectAll}</label>
+      <span class="srch">${ic('search',13)}<input data-act="q" placeholder="${t.searchPh}" value="${esc(state.q[v])}"></span>
+    </div>
+    <div class="va-chips">${chipsHTML()}</div>
+    <div class="va-list">${list.length?rows:emptyHTML(v)}</div>
+    ${sel.size?`<div class="bulk"><span>${t.selected(sel.size)}</span><span class="sp"></span>
+      <button class="pbtn ok" data-act="bulk-restore">${t.restore}</button>
+      <button class="pbtn blu" data-act="bulk-move">${t.moveTo}</button>
+      <button class="pbtn dng" data-act="bulk-del">${t.del}</button></div>`:''}
+  </div>`;
+}
+
+/* ================= 渲染：弹窗 B ================= */
+function panelB(v){
+  const t=T(), list=visibleList(v), sel=state.sel[v], sa=selAllState(v);
+  if(!list.some(a=>a.id===state.fc.b)) state.fc.b = list[0]?list[0].id:null;
+  const fc = archived.find(a=>a.id===state.fc.b);
+  const chips = chipsHTML();
+  const rows=list.map(a=>`
+    <div class="vb-row${state.fc.b===a.id?' on':''}" data-act="focus" data-id="${a.id}">
+      <label class="cb"><input type="checkbox" data-act="sel" data-id="${a.id}" ${sel.has(a.id)?'checked':''} aria-label="${esc(a.name)}"></label>
+      <span class="nm">${esc(a.name)}</span>
+      <span class="tm">${fmtAgo(a.min)}</span>
+    </div>`).join('');
+  const right = fc?`
+    <div class="big">${esc(fc.name)}</div>
+    <div class="meta">${wsChip(fc.ws)}<span>${t.archived} · ${fmtAgo(fc.min)}</span></div>
+    <div class="hintline">${sel.size?t.selected(sel.size):t.focusHint}</div>
+    <div class="acts">
+      <button class="pbtn ok" data-act="restore" data-id="${fc.id}">${ic('restore',12)} ${t.restore}</button>
+      <button class="pbtn blu" data-act="move" data-id="${fc.id}">${ic('move',12)} ${t.moveTo}</button>
+      <button class="pbtn dng" data-act="del" data-id="${fc.id}">${ic('del',12)} ${t.del}</button>
+    </div>`:`<div class="vb-hint">${t.empty}</div>`;
+  return `
+  <div class="vb-box" role="dialog" aria-label="${t.recycle}">
+    <div class="vb-grid">
+      <div class="vb-left">
+        <div class="vb-lhead">${ic('trash',15)}<b>${t.recycle}</b><span class="cnt">${archived.length}</span>
+          <button class="x" data-act="close" aria-label="close">${ic('x',13)}</button></div>
+        <div class="vb-search"><span class="srch" style="width:100%">${ic('search',13)}<input data-act="q" placeholder="${t.searchPh}" value="${esc(state.q[v])}"></span></div>
+        <div class="vb-chips">${chips}</div>
+        <div class="vb-list">${list.length?rows:emptyHTML(v)}</div>
+        ${sel.size?`<div class="vb-bulkrow"><label class="cb"><input type="checkbox" data-act="selall" checked aria-label="${t.selectAll}"> ${t.selectAll}</label><span class="sp" style="flex:1"></span>
+          <button class="obtn ok" data-act="bulk-restore">${t.restore}</button>
+          <button class="obtn blu" data-act="bulk-move">${t.moveTo}</button>
+          <button class="obtn dng" data-act="bulk-del">${t.del}</button></div>`
+        :`<div class="vb-bulkrow"><label class="cb"><input type="checkbox" data-act="selall" ${sa.all?'checked':''} aria-label="${t.selectAll}"> ${t.selectAll}</label></div>`}
+      </div>
+      <div class="vb-right">${right}</div>
+    </div>
+  </div>`;
+}
+
+/* ================= 渲染：弹窗 C ================= */
+function panelC(v){
+  const t=T(), list=visibleList(v), sel=state.sel[v], sa=selAllState(v);
+  const cards=list.map(a=>`
+    <div class="vc-card">
+      <div class="r1">
+        <span class="nm" title="${esc(a.name)}">${esc(a.name)}</span>
+        <label class="cb"><input type="checkbox" data-act="sel" data-id="${a.id}" ${sel.has(a.id)?'checked':''} aria-label="${esc(a.name)}"></label>
+      </div>
+      <div class="meta">${wsChip(a.ws)}<span>${t.archived} · ${fmtAgo(a.min)}</span></div>
+      <div class="ops">
+        <button class="obtn ok" data-act="restore" data-id="${a.id}">${ic('restore',11)} ${t.restore}</button>
+        <button class="obtn blu" data-act="move" data-id="${a.id}">${ic('move',11)} ${t.moveTo}</button>
+        <button class="obtn dng" data-act="del" data-id="${a.id}">${ic('del',11)} ${t.del}</button>
+      </div>
+    </div>`).join('');
+  return `
+  <div class="vc-box" role="dialog" aria-label="${t.recycle}">
+    <div class="vc-top">
+      <span class="ttl">${ic('trash',15)} ${t.recycle} <span class="cnt">${archived.length}</span></span>
+      <span class="srch">${ic('search',13)}<input data-act="q" placeholder="${t.searchPh}" value="${esc(state.q[v])}"></span>
+      <label class="cb"><input type="checkbox" data-act="selall" ${sa.all?'checked':''} aria-label="${t.selectAll}"> ${t.selectAll}</label>
+      <button class="x" data-act="close" aria-label="close">${ic('x',13)}</button>
+    </div>
+    ${sel.size?`<div class="bulk" style="border-top:none;border-bottom:1px solid var(--line)"><span>${t.selected(sel.size)}</span><span class="sp"></span>
+      <button class="pbtn ok" data-act="bulk-restore">${t.restore}</button>
+      <button class="pbtn blu" data-act="bulk-move">${t.moveTo}</button>
+      <button class="pbtn dng" data-act="bulk-del">${t.del}</button></div>`:''}
+    <div class="vc-grid">${list.length?cards:emptyHTML(v)}</div>
+  </div>`;
+}
+
+/* ================= 渲染：移动弹窗 + toast ================= */
+function pickerHTML(){
+  const t=T();
+  const ws=WS_IDS.map(w=>`<button class="pk-ws" data-act="pk-pick" data-ws="${w}">${wsFolder(w)} ${esc(wsName(w))}</button>`).join('');
+  return `
+  <div class="pk-ovl" data-act="pk-bg">
+    <div class="pk-box" role="dialog" aria-label="${t.moveToTitle}">
+      <p class="pk-t">${t.moveToTitle}${state.picker.ids.length>1?` · ${t.selected(state.picker.ids.length)}`:''}</p>
+      ${ws}
+      <button class="pbtn pk-x" data-act="pk-cancel">${t.cancel}</button>
+    </div>
+  </div>`;
+}
+function confirmHTML(){
+  const t=T(), ids=state.confirm.ids;
+  const one=ids.length===1?archived.find(a=>a.id===ids[0]):null;
+  const body=one?t.delQ1(esc(one.name)):t.delQn(ids.length);
+  return `
+  <div class="pk-ovl">
+    <div class="pk-box" role="alertdialog" aria-label="${t.delPerm}">
+      <p class="pk-t" style="color:var(--red)">${t.delPerm}</p>
+      <p class="cf-warn">${body}<br>${t.delWarn(ids.length)}</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="pbtn" data-act="cf-cancel">${t.cancel}</button>
+        <button class="pbtn dng" data-act="cf-ok">${t.del}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function renderToast(){
+  ['a','b','c'].forEach(v=>{
+    const el=document.getElementById('toast-'+v); if(!el) return;
+    el.innerHTML = (state.toast&&state.toast.v===v)?`<div class="toast">${esc(state.toast.msg)}</div>`:'';
+  });
+}
+
+
+/* ================= 总渲染 ================= */
+const PANEL = {a:panelA,b:panelB,c:panelC};
+function renderApp(v){
+  document.getElementById('app-'+v).innerHTML = sidebarHTML(v);
+}
+function renderPanel(v){
+  const ovl=document.getElementById('ovl-'+v);
+  if(!state.open[v]){ ovl.hidden=true; ovl.innerHTML=''; return; }
+  ovl.hidden=false;
+  ovl.innerHTML = PANEL[v](v)
+    + (state.picker&&state.picker.v===v?pickerHTML():'')
+    + (state.confirm&&state.confirm.v===v?confirmHTML():'');
+  const inp=ovl.querySelector('input[data-act="q"]');
+  if(inp&&state._refocus[v]){ inp.focus(); const L=inp.value.length; inp.setSelectionRange(L,L); state._refocus[v]=false; }
+  const sa=ovl.querySelector('input[data-act="selall"]');
+  if(sa){ const s=selAllState(v); sa.indeterminate=s.some; }
+}
+function renderAll(){
+  ['a','b','c'].forEach(v=>{ renderApp(v); renderPanel(v); });
+  renderToast();
+  const selN=state.sel[state.v].size;
+  document.getElementById('hud').textContent =
+    `state · variant:${state.v} · lang:${state.lang} · archived:${archived.length} · selected:${selN} · last:${state.last}`;
+  if(state.flash){
+    clearTimeout(flashTimer);
+    flashTimer=setTimeout(()=>{ state.flash=null; document.querySelectorAll('.srow.flash').forEach(e=>e.classList.remove('flash')); },1300);
+  }
+}
+
+/* ================= 事件 ================= */
+function onAct(e){
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const act=el.dataset.act, v=state.v, t=T();
+  if(act==='open'){ state.open[v]=true; renderPanel(v); }
+  else if(act==='close'){ state.open[v]=false; state.picker=null; renderPanel(v); }
+  else if(act==='lang'){ if(state.lang!==el.dataset.lang){ state.lang=el.dataset.lang; state.last='lang→'+state.lang; renderAll(); } }
+  else if(act==='sel'){ const id=el.dataset.id; el.checked?state.sel[v].add(id):state.sel[v].delete(id); renderAll(); }
+  else if(act==='selall'){
+    const list=visibleList(v);
+    if(el.checked) list.forEach(a=>state.sel[v].add(a.id)); else state.sel[v].clear();
+    renderAll();
+  }
+  else if(act==='restore'){ restoreOne(el.dataset.id); }
+  else if(act==='move'){ state.picker={v,ids:[el.dataset.id]}; renderPanel(v); }
+  else if(act==='bulk-restore'){ restoreBulk(); }
+  else if(act==='bulk-move'){ const ids=[...state.sel[v]]; if(ids.length){ state.picker={v,ids}; renderPanel(v);} }
+  else if(act==='del'){ state.confirm={v,ids:[el.dataset.id]}; renderPanel(v); }
+  else if(act==='bulk-del'){ const ids=[...state.sel[v]]; if(ids.length){ state.confirm={v,ids}; renderPanel(v);} }
+  else if(act==='cf-ok'){
+    const ids=state.confirm.ids;
+    const one=ids.length===1?archived.find(a=>a.id===ids[0]):null;
+    ids.forEach(id=>{ const i=archived.findIndex(a=>a.id===id); if(i>=0)archived.splice(i,1); });
+    state.sel[v].clear(); state.confirm=null;
+    state.toast={v,msg:ids.length===1?t.deletedOne(one?one.name:''):t.deletedN(ids.length)};
+    state.last=`delete ${ids.length}`;
+    renderAll();
+  }
+  else if(act==='cf-cancel'){ state.confirm=null; renderPanel(v); }
+  else if(act==='focus'){ state.fc.b=el.dataset.id; renderPanel(v); }
+  else if(act==='wf'){ state.wf=el.dataset.ws; renderPanel(v); }
+  else if(act==='pk-pick'){ moveIds(state.picker.ids, el.dataset.ws); state.picker=null; renderAll(); }
+  else if(act==='pk-cancel'||act==='pk-bg'){ state.picker=null; renderPanel(v); }
+}
+function onInput(e){
+  const el=e.target;
+  if(el.matches('input[data-act="q"]')){
+    const v=state.v; state.q[v]=el.value; state._refocus=state._refocus||{}; state._refocus[v]=true;
+    renderPanel(v);
+  }
+}
+['a','b','c'].forEach(v=>{
+  const app=document.getElementById('app-'+v), ovl=document.getElementById('ovl-'+v);
+  app.addEventListener('click',onAct); ovl.addEventListener('click',onAct);
+  app.addEventListener('input',onInput); ovl.addEventListener('input',onInput);
+});
+
+document.addEventListener('keydown',e=>{
+  const typing=/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||e.target.isContentEditable;
+  if(e.key==='Escape'){
+    if(state.confirm){ state.confirm=null; renderPanel(state.v); }
+    else if(state.picker){ state.picker=null; renderPanel(state.v); }
+    else if(state.open[state.v]){ state.open[state.v]=false; renderPanel(state.v); }
+    return;
+  }
+  if(typing) return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    if(state.open[state.v]||state.picker) return;
+    const ks=['a','b','c']; let i=ks.indexOf(state.v);
+    i=(i+(e.key==='ArrowRight'?1:ks.length-1))%ks.length;
+    show(ks[i]);
+  }
+});
+
+/* ================= 切换器 ================= */
+const LABELS={a:'A · 单列紧凑列表',b:'B · 左列表 + 右详情',c:'C · 卡片网格'};
+function show(k){
+  ['a','b','c'].forEach(key=>{ document.getElementById('v-'+key).hidden=(key!==k); });
+  state.v=k;
+  document.getElementById('sw-label').textContent=LABELS[k];
+  if(location.hash!=='#variant='+k) location.hash='variant='+k;
+  renderAll();
+}
+document.getElementById('sw-prev').onclick=()=>{ const ks=['a','b','c']; show(ks[(ks.indexOf(state.v)+2)%3]); };
+document.getElementById('sw-next').onclick=()=>{ const ks=['a','b','c']; show(ks[(ks.indexOf(state.v)+1)%3]); };
+window.addEventListener('hashchange',()=>{ const k=(location.hash.match(/variant=(\w+)/)||[null,'a'])[1]; if(LABELS[k]&&k!==state.v) show(k); });
+
+/* ================= 启动 ================= */
+state._refocus={};
+show((location.hash.match(/variant=(\w+)/)||[null,'a'])[1]);
+/* 演示初始态：打开 A 的回收站面板，便于直接看到弹窗设计 */
+state.open.a=true; renderPanel('a'); renderAll();
+</script>
+</body>
+</html>

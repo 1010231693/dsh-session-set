@@ -1,0 +1,45 @@
+{
+  "name": "dsh-session-set",
+  "version": "0.1.0",
+  "description": "回收站：统一管理已归档会话，支持还原与彻底删除（清理会话磁盘缓存，不触碰工作区产物）。",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "sessions",
+    "archive",
+    "recycle-bin"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  }
+}
