@@ -8,15 +8,15 @@ const PURGE_LOG = resolve(process.env.DSH_PROFILE_DIR || '.', 'session-set-purge
 function plog(msg) {
   try { appendFileSync(PURGE_LOG, `[${new Date().toISOString()}] ${msg}\n`) } catch { /* 日志尽力而为 */ }
 }
-plog('host module loaded v4')
+plog('host module loaded v5')
 
 export const name = 'session-set'
 export const inject = ['workspaceController', 'workspaceRegistry', 'sessionPersistence', 'sessionController', 'sessions']
 
-// 路由版本约定：Host 重组后旧路由可能仍占位，新构建走 -v6；Client 依次探测 v6 → v5 → v4 → 无后缀。
+// 路由版本约定：Host 重组后旧路由可能仍占位，新构建走 -v7；Client 依次探测 v7 → v6 → v5 → v4 → 无后缀。
 const ROUTES = {
-  archived: ['/session-set/archived-v6', '/session-set/archived'],
-  purge: ['/session-set/purge-v6', '/session-set/purge'],
+  archived: ['/session-set/archived-v7', '/session-set/archived'],
+  purge: ['/session-set/purge-v7', '/session-set/purge'],
 }
 
 const MAX_BODY_BYTES = 64 * 1024

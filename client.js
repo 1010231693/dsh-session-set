@@ -39,8 +39,8 @@ window.__ModuleLoader__.load({
 
     // 路由版本约定：Client 先探测最新 -vN，404 时依次回落到旧版本 / 无后缀路径。
     const ROUTE_PATHS = {
-      archived: ['/session-set/archived-v6', '/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
-      purge: ['/session-set/purge-v6', '/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
+      archived: ['/session-set/archived-v7', '/session-set/archived-v6', '/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
+      purge: ['/session-set/purge-v7', '/session-set/purge-v6', '/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
     }
 
     async function fetchRoute(paths, init) {

@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-set",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "回收站：统一管理已归档会话，支持还原与彻底删除（清理会话磁盘缓存，不触碰工作区产物）。",
   "keywords": [
     "dsh",
