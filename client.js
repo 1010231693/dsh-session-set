@@ -13,6 +13,8 @@ window.__ModuleLoader__.load({
         delQ1: '彻底删除「{name}」？', delQn: '彻底删除这 {n} 个会话？',
         delWarn: '将清理会话的对话记录与磁盘缓存，不会删除它在工作区产出的文件。此操作不可恢复。',
         deleted1: '已彻底删除「{name}」', deletedN: '已彻底删除 {n} 个会话', noCache: '已从回收站移除（无磁盘缓存）',
+        deletedWithChildren: '已彻底删除「{name}」（含 {n} 个子会话）',
+        deletedNWithChildren: '已彻底删除 {n} 个会话（含 {m} 个子会话）',
         restored: '已还原', failed: '操作失败：',
         empty: '回收站是空的', emptyHint: '会话被归档后会出现在这里',
         emptySearch: '没有匹配「{q}」的会话', emptyWs: '该工作区下暂无已归档会话',
@@ -24,6 +26,8 @@ window.__ModuleLoader__.load({
         delQ1: 'Delete “{name}” permanently?', delQn: 'Delete these {n} sessions permanently?',
         delWarn: 'This removes the conversation record and disk cache of the session. Files it created in your workspace are not touched. This cannot be undone.',
         deleted1: 'Deleted “{name}” permanently', deletedN: 'Deleted {n} sessions permanently', noCache: 'Removed from bin (no disk cache)',
+        deletedWithChildren: 'Deleted “{name}” permanently (with {n} child sessions)',
+        deletedNWithChildren: 'Deleted {n} sessions permanently (with {m} child sessions)',
         restored: 'Restored', failed: 'Failed: ',
         empty: 'Recycle bin is empty', emptyHint: 'Archived sessions will appear here',
         emptySearch: 'No sessions match “{q}”', emptyWs: 'No archived sessions in this workspace',
@@ -35,8 +39,8 @@ window.__ModuleLoader__.load({
 
     // 路由版本约定：Client 先探测最新 -vN，404 时依次回落到旧版本 / 无后缀路径。
     const ROUTE_PATHS = {
-      archived: ['/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
-      purge: ['/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
+      archived: ['/session-set/archived-v6', '/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
+      purge: ['/session-set/purge-v6', '/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
     }
 
     async function fetchRoute(paths, init) {
@@ -78,9 +82,11 @@ window.__ModuleLoader__.load({
 .dss-cb{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer;user-select:none;flex:none}
 .dss-cb input{accent-color:var(--dsw-alias-brand-primary);width:14px;height:14px;margin:0;cursor:pointer}
 .dss-chips{display:flex;gap:5px;padding:0 14px 9px;flex-wrap:wrap}
-.dss-fchip{border:1px solid var(--dsw-alias-border-l1);background:none;color:var(--dsw-alias-label-secondary);border-radius:999px;padding:2px 10px;font-size:11px;cursor:pointer;font-family:inherit;line-height:1.6;display:inline-flex;align-items:center;gap:5px}
-.dss-fchip:hover{border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}
-.dss-fchip.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}
+.dss-fchip{border:1px solid var(--dsw-alias-border-l1);background:none;color:var(--dsw-alias-label-secondary);border-radius:999px;padding:2px 10px;font-size:11px;cursor:pointer;font-family:inherit;line-height:1.6;display:inline-flex;align-items:center;gap:5px;transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.dss-fchip:hover{border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);background:color-mix(in srgb,#6ea8ff 8%,transparent)}
+.dss-fchip.on{color:color-mix(in srgb,#6ea8ff 72%,var(--dsw-alias-label-primary));border-color:color-mix(in srgb,#6ea8ff 82%,transparent);background:linear-gradient(180deg,color-mix(in srgb,#6ea8ff 26%,transparent),color-mix(in srgb,#4d8af0 14%,transparent));box-shadow:inset 0 0 0 1px rgba(138,180,255,.14),0 2px 9px rgba(47,111,224,.22);font-weight:600}
+.dss-fchip.on:hover{color:color-mix(in srgb,#8ab4ff 80%,var(--dsw-alias-label-primary));border-color:#8ab4ff;background:linear-gradient(180deg,color-mix(in srgb,#6ea8ff 34%,transparent),color-mix(in srgb,#4d8af0 20%,transparent));box-shadow:inset 0 0 0 1px rgba(138,180,255,.2),0 3px 12px rgba(47,111,224,.3)}
+.dss-fchip.on:focus-visible{outline:2px solid color-mix(in srgb,#6ea8ff 70%,transparent);outline-offset:1px}
 .dss-fchip i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
 .dss-list{overflow:auto;padding:2px 6px 8px;min-height:130px}
 /* 行用共享网格模板：复选框/名称/工作区/时间/操作 五列跨行严格对齐 */
@@ -335,8 +341,20 @@ window.__ModuleLoader__.load({
           if (!useWS) await refreshRows() // 有反应式工作区钩子时由 archiveKey 刷新，避免重复请求
           if (results.length === ids.length && okRes.length === ids.length) {
             const noCache = okRes.some((x) => x.removed === false)
-            const msg = ids.length === 1 ? t('deleted1').replace('{name}', names[0]) : t('deletedN').replace('{n}', ids.length)
-            toast(ids.length === 1 && noCache ? t('noCache') : msg)
+            const childTotal = okRes.reduce((sum, x) => sum + (Array.isArray(x.cascaded) ? x.cascaded.length : 0), 0)
+            const firstWarning = (okRes.find((x) => typeof x.warning === 'string' && x.warning) || {}).warning || ''
+            let msg
+            if (ids.length === 1) {
+              const children = Array.isArray(okRes[0] && okRes[0].cascaded) ? okRes[0].cascaded.length : 0
+              if (children > 0) msg = t('deletedWithChildren').replace('{name}', names[0]).replace('{n}', children)
+              else if (noCache) msg = t('noCache')
+              else msg = t('deleted1').replace('{name}', names[0])
+            } else {
+              msg = childTotal > 0
+                ? t('deletedNWithChildren').replace('{n}', ids.length).replace('{m}', childTotal)
+                : t('deletedN').replace('{n}', ids.length)
+            }
+            toast(firstWarning ? `${msg} · ${firstWarning}` : msg)
           } else {
             toast(t('failed') + `${okRes.length}/${ids.length}${firstErr ? ' ' + firstErr : ''}`)
           }

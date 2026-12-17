@@ -1,42 +1,26 @@
-// dsh-session-set Host：提供已归档会话列表与会话磁盘缓存清理两个同源路由。
-// 删除语义：仅清理会话自身的对话记录目录，并把它移出归档集合；工作区产物不触碰；活会话拒删。
-import { promises as fsp, appendFileSync } from 'node:fs'
-import { basename, dirname, resolve } from 'node:path'
+// dsh-session-set Host：提供已归档会话列表与会话彻底删除两个同源路由。
+// 删除会级联清理隐藏子会话，并同步移除工作区归属、归档/置顶引用、磁盘与投影缓存。
+import { appendFileSync } from 'node:fs'
+import { basename, resolve } from 'node:path'
+import { createSessionRemover } from './lib/deletion.js'
 
 const PURGE_LOG = resolve(process.env.DSH_PROFILE_DIR || '.', 'session-set-purge.log')
 function plog(msg) {
   try { appendFileSync(PURGE_LOG, `[${new Date().toISOString()}] ${msg}\n`) } catch { /* 日志尽力而为 */ }
 }
-plog('host module loaded v3')
+plog('host module loaded v4')
 
 export const name = 'session-set'
 export const inject = ['workspaceController', 'workspaceRegistry', 'sessionPersistence', 'sessionController', 'sessions']
 
-// 平台约定：Host recompose 后旧构建的路由可能仍占据原路径，故新构建走 -v5；
-// 同时保留无后缀别名；Client 依次探测 v5 → v4 → 无后缀。
+// 路由版本约定：Host 重组后旧路由可能仍占位，新构建走 -v6；Client 依次探测 v6 → v5 → v4 → 无后缀。
 const ROUTES = {
-  archived: ['/session-set/archived-v5', '/session-set/archived'],
-  purge: ['/session-set/purge-v5', '/session-set/purge'],
+  archived: ['/session-set/archived-v6', '/session-set/archived'],
+  purge: ['/session-set/purge-v6', '/session-set/purge'],
 }
 
-const ID_RE = /^[a-zA-Z0-9_-]{8,64}$/
 const MAX_BODY_BYTES = 64 * 1024
 const MAX_BATCH = 200
-const WORKSPACE_DIR_RE = /^--.*--$/
-const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p)
-
-// 会话缓存目录约定：<sessions>/<--工作区编码-->/<会话ID>/session.v4.jsonl.zstd。
-// location.path 可能指向缓存文件本身，因此先定位到会话目录，再逐级校验目录名。
-function cacheDirOf(locationPath, sessionId) {
-  if (typeof locationPath !== 'string' || !locationPath) throw new Error('缺少缓存路径')
-  const p = resolve(locationPath)
-  const expect = sessionId.startsWith('session-') ? sessionId : `session-${sessionId}`
-  const dir = basename(p) === expect ? p : dirname(p)
-  if (basename(dir) !== expect) throw new Error('缓存目录名与会话 ID 不符')
-  if (!WORKSPACE_DIR_RE.test(basename(dirname(dir)))) throw new Error('缓存父目录不是工作区目录')
-  if (basename(dirname(dirname(dir))) !== 'sessions') throw new Error('缓存不在 sessions 根目录下')
-  return dir
-}
 
 function readJsonBody(req) {
   return new Promise((resolveBody, rejectBody) => {
@@ -85,6 +69,7 @@ async function currentWorkspaceBaseline(ctx) {
 }
 
 export function apply(ctx) {
+  const remover = createSessionRemover(ctx, { log: plog })
   ctx.inject(['webServer'], (webCtx) => {
     const web = webCtx.webServer
     const sendJson = (res, code, obj) => {
@@ -135,35 +120,6 @@ export function apply(ctx) {
       }
     }
 
-    const purgeOne = async (id) => {
-      if (!ID_RE.test(id)) return { sessionId: id, ok: false, error: '会话 ID 非法' }
-      try {
-        let live = false
-        try { live = !!(ctx.sessions && ctx.sessions.get(id)) } catch { live = false }
-        if (live) throw new Error('会话仍存活，拒绝删除')
-
-        const snap = await ctx.sessionPersistence.stat(id)
-        const locationPath = snap && snap.location && snap.location.path
-        if (!locationPath) {
-          // 缓存已不存在（例如旧版本只删了文件、未移出归档集合）：只清理归档引用，让条目从回收站消失。
-          await ctx.workspaceRegistry.unarchiveSession(id)
-          plog(`purge id=${id} removed=none (no cache); unarchived`)
-          return { sessionId: id, ok: true, removed: false, note: '无磁盘缓存' }
-        }
-        const dir = cacheDirOf(locationPath, id)
-        const real = await fsp.realpath(dir)
-        if (norm(real) !== norm(dir)) throw new Error('realpath 校验不通过，拒绝删除')
-        await fsp.rm(dir, { recursive: true, force: true })
-        await ctx.workspaceRegistry.unarchiveSession(id)
-        plog(`purge id=${id} removed=${dir}`)
-        return { sessionId: id, ok: true, removed: true }
-      } catch (e) {
-        const msg = String((e && e.message) || e)
-        plog(`purge id=${id} error=${msg}`)
-        return { sessionId: id, ok: false, error: msg }
-      }
-    }
-
     const purgeHandler = async (req, res) => {
       let parsed
       try {
@@ -178,8 +134,13 @@ export function apply(ctx) {
         return
       }
       const ids = [...new Set(raw.map(String))]
-      const results = []
-      for (const id of ids) results.push(await purgeOne(id))
+      let results
+      try {
+        results = await remover.removeRequested(ids)
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String((e && e.message) || e) })
+        return
+      }
       sendJson(res, 200, { ok: results.every((r) => r.ok), results })
     }
 
