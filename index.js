@@ -2,21 +2,21 @@
 // 删除会级联清理隐藏子会话，并同步移除工作区归属、归档/置顶引用、磁盘与投影缓存。
 import { appendFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
-import { createSessionRemover } from './lib/deletion.js'
+import { createSessionRemover, inspectBoundWorkspaceDirs } from './lib/deletion.js'
 
 const PURGE_LOG = resolve(process.env.DSH_PROFILE_DIR || '.', 'session-set-purge.log')
 function plog(msg) {
   try { appendFileSync(PURGE_LOG, `[${new Date().toISOString()}] ${msg}\n`) } catch { /* 日志尽力而为 */ }
 }
-plog('host module loaded v5')
+plog('host module loaded v6')
 
 export const name = 'session-set'
 export const inject = ['workspaceController', 'workspaceRegistry', 'sessionPersistence', 'sessionController', 'sessions']
 
-// 路由版本约定：Host 重组后旧路由可能仍占位，新构建走 -v7；Client 依次探测 v7 → v6 → v5 → v4 → 无后缀。
+// 路由版本约定：Host 重组后旧路由可能仍占位，新构建走 -v8；Client 依次探测 v8 → v7 → v6 → v5 → v4 → 无后缀。
 const ROUTES = {
-  archived: ['/session-set/archived-v7', '/session-set/archived'],
-  purge: ['/session-set/purge-v7', '/session-set/purge'],
+  archived: ['/session-set/archived-v8', '/session-set/archived'],
+  purge: ['/session-set/purge-v8', '/session-set/purge'],
 }
 
 const MAX_BODY_BYTES = 64 * 1024
@@ -120,6 +120,31 @@ export function apply(ctx) {
       }
     }
 
+    const workspaceDirsHandler = async (req, res) => {
+      let parsed
+      try {
+        parsed = await readJsonBody(req)
+      } catch (e) {
+        sendJson(res, (e && e.status) || 400, { ok: false, error: String((e && e.message) || e) })
+        return
+      }
+      const raw = parsed && Array.isArray(parsed.sessionIds) ? parsed.sessionIds : null
+      if (!raw || raw.length === 0 || raw.length > MAX_BATCH) {
+        sendJson(res, 400, { ok: false, error: `sessionIds 必须是非空数组（最多 ${MAX_BATCH} 项）` })
+        return
+      }
+      const results = []
+      for (const sessionId of [...new Set(raw.map(String))]) {
+        try {
+          const dirs = await inspectBoundWorkspaceDirs(ctx, sessionId)
+          results.push({ sessionId, ok: true, dirs })
+        } catch (e) {
+          results.push({ sessionId, ok: false, error: String((e && e.message) || e) })
+        }
+      }
+      sendJson(res, 200, { ok: results.every((r) => r.ok), results })
+    }
+
     const purgeHandler = async (req, res) => {
       let parsed
       try {
@@ -136,7 +161,7 @@ export function apply(ctx) {
       const ids = [...new Set(raw.map(String))]
       let results
       try {
-        results = await remover.removeRequested(ids)
+        results = await remover.removeRequested(ids, { cleanWorkspace: parsed.cleanWorkspace === true })
       } catch (e) {
         sendJson(res, 500, { ok: false, error: String((e && e.message) || e) })
         return
@@ -149,6 +174,7 @@ export function apply(ctx) {
       const entries = [
         ...ROUTES.archived.map((path) => [path, archivedHandler]),
         ...ROUTES.purge.map((path) => [path, purgeHandler]),
+        ['/session-set/workspace-dirs-v8', workspaceDirsHandler],
       ]
       for (const [path, handler] of entries) {
         try {

@@ -19,6 +19,8 @@ window.__ModuleLoader__.load({
         empty: '回收站是空的', emptyHint: '会话被归档后会出现在这里',
         emptySearch: '没有匹配「{q}」的会话', emptyWs: '该工作区下暂无已归档会话',
         wsAll: '全部', unknownWs: '未知工作区',
+        cleanWs: '同时清理会话专属目录', cleanWsHint: '仅删除 .session 标记与该会话匹配的工作区目录，不可恢复',
+        cleanWsNone: '未发现匹配的会话专属目录', cleanWsDone: '已清理 {n} 个会话专属目录',
       },
       en: {
         title: 'Recycle bin', subtitle: 'Restore archived sessions or delete them permanently', search: 'Search sessions…',
@@ -32,6 +34,8 @@ window.__ModuleLoader__.load({
         empty: 'Recycle bin is empty', emptyHint: 'Archived sessions will appear here',
         emptySearch: 'No sessions match “{q}”', emptyWs: 'No archived sessions in this workspace',
         wsAll: 'All', unknownWs: 'Unknown workspace',
+        cleanWs: 'Also clean the session workspace folder', cleanWsHint: 'Only removes workspace folders whose .session marker matches this session; cannot be undone',
+        cleanWsNone: 'No matching session workspace folder found', cleanWsDone: 'Cleaned {n} session workspace folders',
       },
     }
     // 工作区配色板：按工作区在注册表中的顺序取色，超出板长循环取色。
@@ -39,8 +43,9 @@ window.__ModuleLoader__.load({
 
     // 路由版本约定：Client 先探测最新 -vN，404 时依次回落到旧版本 / 无后缀路径。
     const ROUTE_PATHS = {
-      archived: ['/session-set/archived-v7', '/session-set/archived-v6', '/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
-      purge: ['/session-set/purge-v7', '/session-set/purge-v6', '/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
+      archived: ['/session-set/archived-v8', '/session-set/archived-v7', '/session-set/archived-v6', '/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
+      purge: ['/session-set/purge-v8', '/session-set/purge-v7', '/session-set/purge-v6', '/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
+      workspaceDirs: ['/session-set/workspace-dirs-v8'],
     }
 
     async function fetchRoute(paths, init) {
@@ -114,6 +119,10 @@ window.__ModuleLoader__.load({
 .dss-cfbox{width:320px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:14px;box-shadow:0 16px 48px rgba(0,0,0,.5)}
 .dss-cft{font-size:13px;font-weight:650;color:var(--dsw-alias-state-error-primary);margin:0 0 8px}
 .dss-cfw{color:var(--dsw-alias-label-secondary);font-size:12px;margin:0 0 12px;line-height:1.6}
+.dss-cfws{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px 9px;margin:0 0 12px;background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 70%,transparent)}
+.dss-cfws .dss-cb{margin:0 0 4px}
+.dss-cfws-note{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.5;word-break:break-all}
+.dss-cfws-note.warn{color:var(--dsw-alias-state-warning-primary,var(--dsw-alias-label-secondary))}
 .dss-cfrow{display:flex;gap:8px;justify-content:flex-end}
 /* 侧栏入口：纯图标按钮，32px 热区 / 16px 字形，与相邻原生图标同排同尺寸；计数绝对定位右上角、无背景 */
 .dss-entry{width:32px;height:32px;padding:0;margin:0;flex:none;display:inline-flex;align-items:center;justify-content:center;position:relative;border:none;border-radius:8px;background:transparent;cursor:pointer;color:inherit}
@@ -235,6 +244,8 @@ window.__ModuleLoader__.load({
       const [wf, setWf] = useState('all')
       const [sel, setSel] = useState(() => new Set())
       const [confirmIds, setConfirmIds] = useState(null)
+      const [cleanWs, setCleanWs] = useState(false)
+      const [wsDirs, setWsDirs] = useState(null)
       const [, force] = useState(0)
 
       const useWS = slotProps && slotProps.useWorkspaces
@@ -243,6 +254,35 @@ window.__ModuleLoader__.load({
       const archiveKey = archivedList ? archivedList.join('|') : ''
 
       useEffect(() => ctx.locale.subscribe(() => force((x) => x + 1)), [ctx])
+
+      // 确认弹窗打开时预览可连带清理的工作区会话目录（按 .session 标记匹配）。
+      useEffect(() => {
+        if (!confirmIds) {
+          setWsDirs(null)
+          setCleanWs(false)
+          return undefined
+        }
+        let alive = true
+        setWsDirs({ loading: true, map: {} })
+        setCleanWs(false)
+        fetchRoute(ROUTE_PATHS.workspaceDirs, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ sessionIds: confirmIds }),
+        })
+          .then((r) => r.json())
+          .then((j) => {
+            if (!alive) return
+            const map = {}
+            if (j && Array.isArray(j.results)) {
+              for (const item of j.results) {
+                if (item.ok) map[item.sessionId] = Array.isArray(item.dirs) ? item.dirs : []
+              }
+            }
+            setWsDirs({ loading: false, map })
+          })
+          .catch(() => { if (alive) setWsDirs({ loading: false, map: {} }) })
+        return () => { alive = false }
+      }, [confirmIds])
 
       // 打开面板时、以及归档集合变化时立即刷新（反应式驱动，与轮询互为兜底）。
       useEffect(() => {
@@ -324,13 +364,13 @@ window.__ModuleLoader__.load({
         toast(ok === ids.length ? t('restored') : t('failed') + `${ok}/${ids.length}${firstErr ? ' ' + firstErr : ''}`)
       }
 
-      const purge = async (ids) => {
+      const purge = async (ids, cleanWorkspace = false) => {
         setConfirmIds(null)
         const names = ids.map((id) => (s.rows.find((r) => r.sessionId === id) || {}).title || '')
         try {
           const r = await fetchRoute(ROUTE_PATHS.purge, {
             method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ sessionIds: ids }),
+            body: JSON.stringify({ sessionIds: ids, cleanWorkspace }),
           })
           let j = null
           try { j = await r.json() } catch { /* 非 JSON 响应 */ }
@@ -342,6 +382,7 @@ window.__ModuleLoader__.load({
           if (results.length === ids.length && okRes.length === ids.length) {
             const noCache = okRes.some((x) => x.removed === false)
             const childTotal = okRes.reduce((sum, x) => sum + (Array.isArray(x.cascaded) ? x.cascaded.length : 0), 0)
+            const wsTotal = okRes.reduce((sum, x) => sum + (Array.isArray(x.workspaceDirs) ? x.workspaceDirs.length : 0), 0)
             const firstWarning = (okRes.find((x) => typeof x.warning === 'string' && x.warning) || {}).warning || ''
             let msg
             if (ids.length === 1) {
@@ -354,7 +395,10 @@ window.__ModuleLoader__.load({
                 ? t('deletedNWithChildren').replace('{n}', ids.length).replace('{m}', childTotal)
                 : t('deletedN').replace('{n}', ids.length)
             }
-            toast(firstWarning ? `${msg} · ${firstWarning}` : msg)
+            const parts = [msg]
+            if (wsTotal > 0) parts.push(t('cleanWsDone').replace('{n}', wsTotal))
+            if (firstWarning) parts.push(firstWarning)
+            toast(parts.join(' · '))
           } else {
             toast(t('failed') + `${okRes.length}/${ids.length}${firstErr ? ' ' + firstErr : ''}`)
           }
@@ -447,9 +491,31 @@ window.__ModuleLoader__.load({
                 ? t('delQ1').replace('{name}', (s.rows.find((r) => r.sessionId === confirmIds[0]) || {}).title || '')
                 : t('delQn').replace('{n}', confirmIds.length)),
               h('br'), t('delWarn')),
+            (() => {
+              const dirPaths = wsDirs && !wsDirs.loading
+                ? confirmIds.flatMap((id) => (Array.isArray(wsDirs.map[id]) ? wsDirs.map[id] : []))
+                : null
+              return h('div', { className: 'dss-cfws' },
+                dirPaths === null
+                  ? null
+                  : dirPaths.length > 0
+                    ? [
+                      h('label', { className: 'dss-cb' },
+                        h('input', {
+                          type: 'checkbox', checked: cleanWs,
+                          onChange: (e) => setCleanWs(e.target.checked),
+                        }), t('cleanWs')),
+                      h('div', { className: 'dss-cfws-note warn' }, t('cleanWsHint')),
+                      h('div', { className: 'dss-cfws-note' },
+                        dirPaths.slice(0, 2).map((d) => d.path).join('\n') +
+                        (dirPaths.length > 2 ? `\n+${dirPaths.length - 2}` : '')),
+                    ]
+                    : h('div', { className: 'dss-cfws-note' }, t('cleanWsNone')),
+              )
+            })(),
             h('div', { className: 'dss-cfrow' },
               h('button', { type: 'button', className: 'dss-pbtn', onClick: () => setConfirmIds(null) }, t('cancel')),
-              h('button', { type: 'button', className: 'dss-pbtn dlt', onClick: () => purge(confirmIds) }, t('del')),
+              h('button', { type: 'button', className: 'dss-pbtn dlt', onClick: () => purge(confirmIds, cleanWs) }, t('del')),
             ),
           ),
         ) : null,

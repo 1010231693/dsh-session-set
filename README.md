@@ -11,6 +11,7 @@ Session recycle bin for DeepSeek Harness: manage archived sessions in one place.
 - Sessions still open/live are cancelled, drained to idle, flushed, detached from memory, closed at the persistence writer and removed from the agent registry before files are touched; any teardown failure keeps the files and reports an error
 - Workspace artifacts, worktrees and branches are never touched; entries whose cache is already gone still lose their stale references and report that no disk cache existed
 - All targets in one request are validated before anything is deleted; failures report partial results per session
+- Optional workspace-folder cleanup: the confirm dialog can also remove session-bound workspace folders under the session cwd — only folders whose `.session` marker records this session id (`DSH_SESSION_ID=`, `session_id:` or a bare id); nothing is guessed by folder name, and no match means no-op (unchecked by default)
 - UI language follows the DSH language setting (zh / en)
 
 See `docs/DETAIL.md` (zh) for the full feature and safety notes.
