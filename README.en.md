@@ -37,6 +37,10 @@ No configuration options. UI language follows the DSH language setting (zh / en)
 
 ## Updates
 
+### v0.3.2
+- UI strings now cover all 8 languages supported by DSH (Chinese, English, Japanese, Spanish, French, German, Russian, Portuguese) and switch live with the DSH language setting
+- UI strings moved into a standalone strings.json table served by the host
+
 ### v0.3.1
 - The "also clean session workspace folders" checkbox is pre-checked when matching folders exist and hidden entirely when none do
 - Session-folder markers accept more key spellings (`DSH_SESSION_ID=`, `session_id:`, `session=` etc.)

@@ -37,6 +37,10 @@ dsh plugin --profile desktop add dsh-session-set
 
 ## 更新
 
+### v0.3.2
+- 界面文案适配 DSH 支持的全部 8 种语言（中文、English、日本語、Español、Français、Deutsch、Русский、Português），随设置即时切换
+- UI 文案拆分为独立的 strings.json 配置表，由宿主路由下发
+
 ### v0.3.1
 - 删除确认弹窗的“同时清理会话专属目录”在发现匹配目录时默认勾选，无匹配目录时不显示
 - 会话专属目录标记支持更多键名写法（`DSH_SESSION_ID=`、`session_id:`、`session=` 等）

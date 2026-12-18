@@ -1,14 +1,23 @@
 // dsh-session-set Host：提供已归档会话列表与会话彻底删除两个同源路由。
 // 删除会级联清理隐藏子会话，并同步移除工作区归属、归档/置顶引用、磁盘与投影缓存。
 import { appendFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createSessionRemover, inspectBoundWorkspaceDirs } from './lib/deletion.js'
 
 const PURGE_LOG = resolve(process.env.DSH_PROFILE_DIR || '.', 'session-set-purge.log')
 function plog(msg) {
   try { appendFileSync(PURGE_LOG, `[${new Date().toISOString()}] ${msg}\n`) } catch { /* 日志尽力而为 */ }
 }
-plog('host module loaded v6')
+plog('host module loaded v7')
+
+// UI 文案配置表独立于客户端代码，存放在包根 strings.json；启动时读入内存供路由下发。
+const STRINGS_FILE = resolve(fileURLToPath(new URL('.', import.meta.url)), 'strings.json')
+const stringsState = { data: null }
+readFile(STRINGS_FILE, 'utf8')
+  .then((text) => { stringsState.data = JSON.parse(text); plog(`strings loaded locales=${Object.keys(stringsState.data || {}).length}`) })
+  .catch((e) => { plog(`strings load failed error=${String((e && e.message) || e)}`) })
 
 export const name = 'session-set'
 export const inject = ['workspaceController', 'workspaceRegistry', 'sessionPersistence', 'sessionController', 'sessions']
@@ -171,10 +180,19 @@ export function apply(ctx) {
 
     webCtx.effect(() => {
       const disposers = []
+      const stringsHandler = (req, res) => {
+        const data = stringsState.data
+        if (!data) {
+          sendJson(res, 503, { ok: false, error: 'strings not ready' })
+          return
+        }
+        sendJson(res, 200, data)
+      }
       const entries = [
         ...ROUTES.archived.map((path) => [path, archivedHandler]),
         ...ROUTES.purge.map((path) => [path, purgeHandler]),
         ['/session-set/workspace-dirs-v8', workspaceDirsHandler],
+        ['/session-set/strings-v1', stringsHandler],
       ]
       for (const [path, handler] of entries) {
         try {

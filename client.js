@@ -1,4 +1,5 @@
-// dsh-session-set Client：侧栏入口按钮（带归档计数）+ 居中回收站面板（搜索、工作区筛选、还原、彻底删除、多选、双语）。
+// dsh-session-set Client：侧栏入口按钮（带归档计数）+ 居中回收站面板（搜索、工作区筛选、还原、彻底删除、多选）。
+// UI 文案（8 语言）来自包根 strings.json，由 Host 路由下发后注册进宿主 locale 机制。
 window.__ModuleLoader__.load({
   id: 'dsh-session-set',
   factory(require) {
@@ -6,38 +7,6 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect, useRef } = React
 
-    const DICT = {
-      zh: {
-        title: '回收站', subtitle: '已归档的会话可还原或彻底删除', search: '搜索会话名称…',
-        selectAll: '全选', restore: '还原', del: '删除', cancel: '取消',
-        delQ1: '彻底删除「{name}」？', delQn: '彻底删除这 {n} 个会话？',
-        delWarn: '将清理会话的对话记录与磁盘缓存，不会删除它在工作区产出的文件。此操作不可恢复。',
-        deleted1: '已彻底删除「{name}」', deletedN: '已彻底删除 {n} 个会话', noCache: '已从回收站移除（无磁盘缓存）',
-        deletedWithChildren: '已彻底删除「{name}」（含 {n} 个子会话）',
-        deletedNWithChildren: '已彻底删除 {n} 个会话（含 {m} 个子会话）',
-        restored: '已还原', failed: '操作失败：',
-        empty: '回收站是空的', emptyHint: '会话被归档后会出现在这里',
-        emptySearch: '没有匹配「{q}」的会话', emptyWs: '该工作区下暂无已归档会话',
-        wsAll: '全部', unknownWs: '未知工作区',
-        cleanWs: '同时清理会话专属目录', cleanWsHint: '仅删除 .session 标记与该会话匹配的工作区目录，不可恢复',
-        cleanWsDone: '已清理 {n} 个会话专属目录',
-      },
-      en: {
-        title: 'Recycle bin', subtitle: 'Restore archived sessions or delete them permanently', search: 'Search sessions…',
-        selectAll: 'Select all', restore: 'Restore', del: 'Delete', cancel: 'Cancel',
-        delQ1: 'Delete “{name}” permanently?', delQn: 'Delete these {n} sessions permanently?',
-        delWarn: 'This removes the conversation record and disk cache of the session. Files it created in your workspace are not touched. This cannot be undone.',
-        deleted1: 'Deleted “{name}” permanently', deletedN: 'Deleted {n} sessions permanently', noCache: 'Removed from bin (no disk cache)',
-        deletedWithChildren: 'Deleted “{name}” permanently (with {n} child sessions)',
-        deletedNWithChildren: 'Deleted {n} sessions permanently (with {m} child sessions)',
-        restored: 'Restored', failed: 'Failed: ',
-        empty: 'Recycle bin is empty', emptyHint: 'Archived sessions will appear here',
-        emptySearch: 'No sessions match “{q}”', emptyWs: 'No archived sessions in this workspace',
-        wsAll: 'All', unknownWs: 'Unknown workspace',
-        cleanWs: 'Also clean the session workspace folder', cleanWsHint: 'Only removes workspace folders whose .session marker matches this session; cannot be undone',
-        cleanWsDone: 'Cleaned {n} session workspace folders',
-      },
-    }
     // 工作区配色板：按工作区在注册表中的顺序取色，超出板长循环取色。
     const PALETTE = ['#6ea8ff', '#e3b341', '#bc8cff', '#39c5cf', '#f778ba', '#ff9632', '#adbac7', '#8b949e']
 
@@ -46,6 +15,7 @@ window.__ModuleLoader__.load({
       archived: ['/session-set/archived-v8', '/session-set/archived-v7', '/session-set/archived-v6', '/session-set/archived-v5', '/session-set/archived-v4', '/session-set/archived'],
       purge: ['/session-set/purge-v8', '/session-set/purge-v7', '/session-set/purge-v6', '/session-set/purge-v5', '/session-set/purge-v4', '/session-set/purge'],
       workspaceDirs: ['/session-set/workspace-dirs-v8'],
+      strings: ['/session-set/strings-v1'],
     }
 
     async function fetchRoute(paths, init) {
@@ -175,17 +145,15 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M6.6 7.6v3.8M9.4 7.6v3.8', stroke: '#101318', strokeWidth: 1.2, strokeLinecap: 'round' }),
     )
 
-    function fmtAgo(ts, lang) {
+    function fmtAgo(ts, t) {
       if (!ts) return ''
       const m = Math.max(0, Math.round((Date.now() - ts) / 60000))
-      const zh = lang === 'zh'
-      if (m < 60) return zh ? `${m}分钟前` : `${m}m ago`
-      if (m < 1440) { const hh = Math.round(m / 60); return zh ? `${hh}小时前` : `${hh}h ago` }
+      if (m < 60) return t('agoMin', { n: m })
+      if (m < 1440) return t('agoHour', { n: Math.round(m / 60) })
       const d = Math.round(m / 1440)
-      if (d < 30) return zh ? `${d}天前` : `${d}d ago`
-      if (d < 365) { const mo = Math.round(d / 30); return zh ? `${mo}个月前` : `${mo}mo ago` }
-      const yr = Math.round(d / 365)
-      return zh ? `${yr}年前` : `${yr}y ago`
+      if (d < 30) return t('agoDay', { n: d })
+      if (d < 365) return t('agoMonth', { n: Math.round(d / 30) })
+      return t('agoYear', { n: Math.round(d / 365) })
     }
 
     function Entry({ count }) {
@@ -324,7 +292,6 @@ window.__ModuleLoader__.load({
 
       if (!s.open) return null
 
-      const lang = (ctx.locale.getLocale() || {}).active === 'en' ? 'en' : 'zh'
       const query = q.trim().toLowerCase()
       const registryIds = Array.isArray(wsItems) ? wsItems.map((w) => w.workspaceId) : []
       const allIds = [...new Set([...registryIds, ...s.rows.map((r) => r.workspaceId).filter((id) => id && !registryIds.includes(id))])]
@@ -348,7 +315,7 @@ window.__ModuleLoader__.load({
         return Math.ceil(w)
       }
       const chipW = Math.max(56, ...filtered.map((r) => estW(r.workspaceTitle || r.workspaceId || t('unknownWs'), 10.5) + 20))
-      const timeW = Math.max(44, ...filtered.map((r) => estW(fmtAgo(r.createdAt, lang), 11) + 4))
+      const timeW = Math.max(44, ...filtered.map((r) => estW(fmtAgo(r.createdAt, t), 11) + 4))
       const gridCols = `22px minmax(0,1fr) ${chipW}px ${timeW}px auto`
       const selVisible = filtered.filter((r) => sel.has(r.sessionId))
       const allSel = filtered.length > 0 && selVisible.length === filtered.length
@@ -465,7 +432,7 @@ window.__ModuleLoader__.load({
                       ? { color: c, borderColor: c + '55', background: c + '26' }
                       : { color: 'var(--dsw-alias-label-secondary)', borderColor: 'var(--dsw-alias-border-l1)' },
                   }, r.workspaceTitle || r.workspaceId || t('unknownWs')),
-                  h('span', { className: 'dss-tm' }, fmtAgo(r.createdAt, lang)),
+                  h('span', { className: 'dss-tm' }, fmtAgo(r.createdAt, t)),
                   h('span', { className: 'dss-ops' },
                     h('button', { type: 'button', className: 'dss-obtn rst', onClick: () => restore([r.sessionId]) },
                       Icon(IC_RST, 11), ' ', t('restore')),
@@ -478,7 +445,7 @@ window.__ModuleLoader__.load({
                 emptyMsg ? null : h('div', null, t('emptyHint'))),
             ),
             sel.size ? h('div', { className: 'dss-bulk' },
-              h('span', null, lang === 'zh' ? `已选 ${sel.size} 项` : `${sel.size} selected`),
+              h('span', null, t('selected', { n: sel.size })),
               h('span', { className: 'dss-sp' }),
               h('button', { type: 'button', className: 'dss-pbtn rst', onClick: () => restore([...sel]) }, t('restore')),
               h('button', { type: 'button', className: 'dss-pbtn dlt', onClick: () => setConfirmIds([...sel]) }, t('del')),
@@ -535,20 +502,28 @@ window.__ModuleLoader__.load({
           return () => el.remove()
         }, 'session-set-style')
 
-        // 逐语言注册字典并持有 disposer；非合并表命名空间用单语言非类型化形式。
+        // UI 文案从 Host 下发的 strings.json 注册进宿主 locale 机制（8 语言，随 DSH 语言设置切换）。
         ctx.effect(() => {
-          const disposers = []
-          for (const loc of ['zh', 'en']) {
-            try { disposers.push(ctx.locale.register('sessionSet', loc, DICT[loc])) } catch { /* 已注册 */ }
-          }
-          return () => { for (const d of disposers) { try { d() } catch { /* 忽略 */ } } }
-        }, 'session-set-locale')
+          let stopped = false
+          const pull = () => fetchRoute(ROUTE_PATHS.strings)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((dicts) => {
+              if (stopped || !dicts || typeof dicts !== 'object') return
+              let registered = 0
+              for (const [loc, dict] of Object.entries(dicts)) {
+                if (!dict || typeof dict !== 'object') continue
+                try { ctx.locale.register('sessionSet', loc, dict); registered++ } catch { /* 已注册则跳过 */ }
+              }
+              if (registered > 0) store.bump()
+            })
+            .catch(() => { /* 配置表暂不可用时不注册，UI 由宿主回落显示键名 */ })
+          void pull()
+          const retry = setTimeout(pull, 5000)
+          return () => { stopped = true; clearTimeout(retry) }
+        }, 'session-set-strings')
 
-        tFn = (key) => {
-          const active = ((ctx.locale.getLocale() || {}).active || 'zh').toLowerCase()
-          const dict = DICT[active] || DICT.zh
-          return dict[key] || DICT.en[key] || DICT.zh[key] || key
-        }
+        // 取词走宿主 bind：按 DSH 当前语言的 fallback 链查找（未知语言自动回落 en）。
+        tFn = ctx.locale.bind('sessionSet')
         ctx.effect(() => ctx.locale.subscribe(() => store.bump()), 'session-set-locale-sync')
 
         // 初始拉取 + 30s 兜底轮询；打开面板与归档集合变化的即时刷新在 Panel 内。
