@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-set",
   "version": "0.3.1",
-  "description": "回收站：统一管理已归档会话，支持还原与彻底删除（清理会话磁盘缓存，不触碰工作区产物）。",
+  "description": "一个可以删除 DSH 归档会话的插件，支持还原、清空会话缓存。",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -28,10 +28,21 @@
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "README.en.md",
+    "LICENSE",
+    "assets",
+    "screenshots.json"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1010231693/dsh-session-set.git"
+  },
+  "homepage": "https://github.com/1010231693/dsh-session-set#readme",
+  "bugs": {
+    "url": "https://github.com/1010231693/dsh-session-set/issues"
+  },
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.3.0-rc.3"
   },
   "dsh": {
     "bundle": {

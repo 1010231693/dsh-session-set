@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session recycle bin",
-    "description": "Manage archived sessions in one place: grouped by workspace, sorted by creation time, with restore and permanent delete (purges session disk cache, never workspace artifacts).",
+    "description": "Manage archived sessions from the recycle-bin entry next to the workspace header: browse, search and filter by workspace, restore or permanently delete them. Permanent deletion also clears workspace accounting and the projection cache, and can optionally remove session-bound workspace folders matched by a .session marker; other workspace files are never touched.",
     "detail": "docs/DETAIL.md"
   }
 }

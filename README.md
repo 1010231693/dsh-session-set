@@ -1,17 +1,57 @@
+[English](README.en.md) | 简体中文
+
 # dsh-session-set
 
-Session recycle bin for DeepSeek Harness: manage archived sessions in one place.
+一个可以删除 DSH 归档会话的插件，支持还原、清空会话缓存。
 
-- Entry: a pure icon button in the Workspace header row (same size and track as neighboring native icons), with an archived-count badge at its top-right that hides at 0; opens a centered panel
-- Search by name, filter by workspace chips (the active chip is a blue highlighted pill), grouped by workspace registry order and sorted by creation time (newest first)
-- Restore (unarchive back to its workspace) or permanently delete (always confirmed); multi-select, select-all over the current filter, bulk restore and bulk delete
-- Permanent delete walks the hidden descendants of a main session (subagent / side conversations) and removes children first, then the main session; rewind children and ordinary forks are kept
-- Every removed session is detached from workspace accounting, cleared from pin / archive references, stripped of its disk cache directory and projection cache entries (per-session and legacy aggregate), and announced to the session list
-- Projection cache removal blocks late checkpoint writes from the same deleted lifecycle so the entry cannot reappear
-- Sessions still open/live are cancelled, drained to idle, flushed, detached from memory, closed at the persistence writer and removed from the agent registry before files are touched; any teardown failure keeps the files and reports an error
-- Workspace artifacts, worktrees and branches are never touched; entries whose cache is already gone still lose their stale references and report that no disk cache existed
-- All targets in one request are validated before anything is deleted; failures report partial results per session
-- Optional workspace-folder cleanup: the confirm dialog can also remove session-bound workspace folders under the session cwd — only folders whose `.session` marker records this session id (`DSH_SESSION_ID=`, `session_id:` or a bare id); nothing is guessed by folder name; the checkbox is pre-checked when a match exists and the whole section stays hidden when none does
-- UI language follows the DSH language setting (zh / en)
+## 截图
 
-See `docs/DETAIL.md` (zh) for the full feature and safety notes.
+<p align="center">
+  <img src="assets/screenshot-entry.png" alt="侧栏“工作区”标题旁的回收站入口" width="360">
+</p>
+
+<p align="center">
+  <img src="assets/screenshot-panel.png" alt="回收站面板：搜索、工作区筛选、还原与删除" width="620">
+</p>
+
+## 安装
+
+```bash
+dsh plugin --profile desktop add dsh-session-set
+```
+
+安装后默认启用，无需额外配置。
+
+## 使用
+
+- **入口**：侧栏“工作区”标题行最右侧的垃圾桶图标，右上角实时显示已归档会话数角标（0 时隐藏），点击打开回收站面板
+- **还原**：把归档会话放回所属工作区的侧栏列表
+- **彻底删除**：二次确认后清空该会话的对话记录与磁盘缓存；主会话的隐藏子会话（subagent / side）会级联删除，rewind 与普通 fork 保留
+- **批量操作**：支持全选与多选批量还原 / 批量删除
+- **会话专属目录清理（可选）**：若会话在其工作区目录下创建了带 `.session` 标记的专属目录（标记内记录该会话 ID），彻底删除的确认弹窗会默认勾选“同时清理会话专属目录”，可取消勾选；没有匹配目录时该选项不显示。其他工作区产物文件一律不触碰
+- 彻底删除会同步清理工作区会话记账、置顶 / 归档引用与投影缓存；回收站列表、搜索与工作区筛选跟随界面语言设置
+
+## 设置
+
+插件无配置项。界面语言跟随 DSH 语言设置（中文 / English）。
+
+## 更新
+
+### v0.3.1
+- 删除确认弹窗的“同时清理会话专属目录”在发现匹配目录时默认勾选，无匹配目录时不显示
+- 会话专属目录标记支持更多键名写法（`DSH_SESSION_ID=`、`session_id:`、`session=` 等）
+- 运行中 / 打开状态的归档会话删除前先安全收尾（取消任务、等待空闲、关闭写入句柄）再删除
+
+### v0.3.0
+- 新增可选的会话专属目录清理；删除引擎重写，支持隐藏子会话级联删除与投影缓存迟到写入拦截
+
+### v0.2.1
+- 修复删除仍处于打开状态的归档会话时报“会话仍在运行”的问题
+
+### v0.2.0
+- 彻底删除时解除工作区记账、清理当前与旧版投影缓存并拦截迟到写回
+
+### v0.1.0
+- 首次发布：回收站面板（搜索、工作区筛选、角标计数）、还原与彻底删除、批量操作
+
+详细的功能与安全边界说明见 [docs/DETAIL.md](docs/DETAIL.md)（中文）。
