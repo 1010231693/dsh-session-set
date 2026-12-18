@@ -49,13 +49,8 @@ No configuration options. UI language follows the DSH language setting (zh / en)
 ### v0.3.0
 - Optional session-folder cleanup added; deletion engine rewritten with hidden-child cascade and late projection-cache write blocking
 
-### v0.2.1
-- Fixed "session is still running" error when deleting an archived session that was still open
+For earlier versions, see the [Releases](https://github.com/1010231693/dsh-session-set/releases) page.
 
-### v0.2.0
-- Permanent deletion now detaches workspace accounting and clears current and legacy projection caches with late-write blocking
+## License
 
-### v0.1.0
-- Initial release: recycle-bin panel (search, workspace filter, count badge), restore and permanent delete, bulk actions
-
-Full feature and safety notes in [docs/DETAIL.md](docs/DETAIL.md) (Chinese).
+[MIT](LICENSE) © 2026 1010231693
