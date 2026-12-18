@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
         emptySearch: '没有匹配「{q}」的会话', emptyWs: '该工作区下暂无已归档会话',
         wsAll: '全部', unknownWs: '未知工作区',
         cleanWs: '同时清理会话专属目录', cleanWsHint: '仅删除 .session 标记与该会话匹配的工作区目录，不可恢复',
-        cleanWsNone: '未发现匹配的会话专属目录', cleanWsDone: '已清理 {n} 个会话专属目录',
+        cleanWsDone: '已清理 {n} 个会话专属目录',
       },
       en: {
         title: 'Recycle bin', subtitle: 'Restore archived sessions or delete them permanently', search: 'Search sessions…',
@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
         emptySearch: 'No sessions match “{q}”', emptyWs: 'No archived sessions in this workspace',
         wsAll: 'All', unknownWs: 'Unknown workspace',
         cleanWs: 'Also clean the session workspace folder', cleanWsHint: 'Only removes workspace folders whose .session marker matches this session; cannot be undone',
-        cleanWsNone: 'No matching session workspace folder found', cleanWsDone: 'Cleaned {n} session workspace folders',
+        cleanWsDone: 'Cleaned {n} session workspace folders',
       },
     }
     // 工作区配色板：按工作区在注册表中的顺序取色，超出板长循环取色。
@@ -279,6 +279,8 @@ window.__ModuleLoader__.load({
               }
             }
             setWsDirs({ loading: false, map })
+            // 预览发现匹配目录时默认勾选清理；无目录则不勾选且界面不渲染该区块
+            setCleanWs(Object.values(map).some((d) => Array.isArray(d) && d.length > 0))
           })
           .catch(() => { if (alive) setWsDirs({ loading: false, map: {} }) })
         return () => { alive = false }
@@ -495,22 +497,20 @@ window.__ModuleLoader__.load({
               const dirPaths = wsDirs && !wsDirs.loading
                 ? confirmIds.flatMap((id) => (Array.isArray(wsDirs.map[id]) ? wsDirs.map[id] : []))
                 : null
+              // 没有匹配目录时整个区块不显示（其它用户没有这类目录，界面保持原样）
+              if (dirPaths === null || dirPaths.length === 0) return null
               return h('div', { className: 'dss-cfws' },
-                dirPaths === null
-                  ? null
-                  : dirPaths.length > 0
-                    ? [
-                      h('label', { className: 'dss-cb' },
-                        h('input', {
-                          type: 'checkbox', checked: cleanWs,
-                          onChange: (e) => setCleanWs(e.target.checked),
-                        }), t('cleanWs')),
-                      h('div', { className: 'dss-cfws-note warn' }, t('cleanWsHint')),
-                      h('div', { className: 'dss-cfws-note' },
-                        dirPaths.slice(0, 2).map((d) => d.path).join('\n') +
-                        (dirPaths.length > 2 ? `\n+${dirPaths.length - 2}` : '')),
-                    ]
-                    : h('div', { className: 'dss-cfws-note' }, t('cleanWsNone')),
+                [
+                  h('label', { className: 'dss-cb' },
+                    h('input', {
+                      type: 'checkbox', checked: cleanWs,
+                      onChange: (e) => setCleanWs(e.target.checked),
+                    }), t('cleanWs')),
+                  h('div', { className: 'dss-cfws-note warn' }, t('cleanWsHint')),
+                  h('div', { className: 'dss-cfws-note' },
+                    dirPaths.slice(0, 2).map((d) => d.path).join('\n') +
+                    (dirPaths.length > 2 ? `\n+${dirPaths.length - 2}` : '')),
+                ],
               )
             })(),
             h('div', { className: 'dss-cfrow' },
