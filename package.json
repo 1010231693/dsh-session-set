@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-set",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "一个可以删除 DSH 归档会话的插件，支持还原、清空会话缓存。",
   "keywords": [
     "dsh",
@@ -43,7 +43,7 @@
     "url": "https://github.com/1010231693/dsh-session-set/issues"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.3"
+    "dsh": ">=0.3.0"
   },
   "dsh": {
     "bundle": {

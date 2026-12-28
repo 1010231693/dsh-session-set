@@ -37,6 +37,9 @@ dsh plugin --profile desktop add dsh-session-set
 
 ## 更新
 
+### v0.3.3
+- 兼容 DSH 0.4.0-rc.1：升级 DSH 后插件不再因版本声明被禁用
+
 ### v0.3.2
 - 界面文案适配 DSH 支持的全部 8 种语言（中文、English、日本語、Español、Français、Deutsch、Русский、Português），随设置即时切换
 - UI 文案拆分为独立的 strings.json 配置表，由宿主路由下发
@@ -45,9 +48,6 @@ dsh plugin --profile desktop add dsh-session-set
 - 删除确认弹窗的“同时清理会话专属目录”在发现匹配目录时默认勾选，无匹配目录时不显示
 - 会话专属目录标记支持更多键名写法（`DSH_SESSION_ID=`、`session_id:`、`session=` 等）
 - 运行中 / 打开状态的归档会话删除前先安全收尾（取消任务、等待空闲、关闭写入句柄）再删除
-
-### v0.3.0
-- 新增可选的会话专属目录清理；删除引擎重写，支持隐藏子会话级联删除与投影缓存迟到写入拦截
 
 更早版本见 [Releases](https://github.com/1010231693/dsh-session-set/releases)。
 

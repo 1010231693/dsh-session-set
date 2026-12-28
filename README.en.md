@@ -37,6 +37,9 @@ No configuration options. UI language follows the DSH language setting (zh / en)
 
 ## Updates
 
+### v0.3.3
+- Compatible with DSH 0.4.0-rc.1: the plugin is no longer disabled by the version check after upgrading DSH
+
 ### v0.3.2
 - UI strings now cover all 8 languages supported by DSH (Chinese, English, Japanese, Spanish, French, German, Russian, Portuguese) and switch live with the DSH language setting
 - UI strings moved into a standalone strings.json table served by the host
@@ -45,9 +48,6 @@ No configuration options. UI language follows the DSH language setting (zh / en)
 - The "also clean session workspace folders" checkbox is pre-checked when matching folders exist and hidden entirely when none do
 - Session-folder markers accept more key spellings (`DSH_SESSION_ID=`, `session_id:`, `session=` etc.)
 - Sessions that are still open / live are safely drained (task cancelled, idle awaited, writers closed) before deletion
-
-### v0.3.0
-- Optional session-folder cleanup added; deletion engine rewritten with hidden-child cascade and late projection-cache write blocking
 
 For earlier versions, see the [Releases](https://github.com/1010231693/dsh-session-set/releases) page.
 
